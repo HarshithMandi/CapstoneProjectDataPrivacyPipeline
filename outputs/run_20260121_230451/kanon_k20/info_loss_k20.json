@@ -1,0 +1,10 @@
+{
+  "k_guarantee": 20,
+  "num_equivalence_classes": 341,
+  "avg_class_size": 291.7683284457478,
+  "min_class_size": 20,
+  "max_class_size": 6883,
+  "std_class_size": 615.2983271326838,
+  "generalization_rate": 0.43543163840672205,
+  "num_records": 99493
+}

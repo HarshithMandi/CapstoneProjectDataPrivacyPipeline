@@ -1,0 +1,131 @@
+# ===================================================================
+# Privacy-Preserving Analytics Framework Configuration
+# Dataset: Diabetes 130-US Hospitals (1999-2008)
+# ===================================================================
+
+dataset:
+  name: "diabetes_readmission"
+  data_path: "data/raw/diabetic_data.csv"
+  
+  # Columns to drop (direct identifiers)
+  drop_columns:
+    - "encounter_id"
+    - "patient_nbr"
+  
+  # Quasi-identifiers (used for k-anonymity partitioning)
+  quasi_identifiers:
+    - "race"
+    - "gender"
+    - "age"
+    - "admission_type_id"
+    - "discharge_disposition_id"
+  
+  # Sensitive attributes (for disclosure analysis)
+  sensitive_attributes:
+    - "diag_1"
+    - "diag_2"
+    - "diag_3"
+    - "A1Cresult"
+    - "diabetesMed"
+  
+  # Target variable
+  target_column: "readmitted"
+  
+  # Features for ML (subset of all columns)
+  feature_columns:
+    - "race"
+    - "gender"
+    - "age"
+    - "admission_type_id"
+    - "discharge_disposition_id"
+    - "time_in_hospital"
+    - "num_lab_procedures"
+    - "num_procedures"
+    - "num_medications"
+    - "number_diagnoses"
+    - "number_outpatient"
+    - "number_emergency"
+    - "number_inpatient"
+
+# ===================================================================
+# Preprocessing Configuration
+# ===================================================================
+preprocessing:
+  test_size: 0.2
+  random_state: 42
+  handle_missing: "drop"  # Options: drop, impute
+  stratify: true
+  
+  # Value replacements
+  replace_values:
+    "?": null
+
+# ===================================================================
+# Experiment Grid (Gap 1: Unified Comparison)
+# ===================================================================
+experiments:
+  # k-Anonymity configurations
+  k_values: [5, 10, 20]
+  
+  # DP-SGD configurations
+  dp_configs:
+    - name: "dp_low_privacy"
+      noise_multiplier: 0.8
+      max_grad_norm: 1.0
+      target_epsilon: 8.0
+      epochs: 15
+      batch_size: 256
+    
+    - name: "dp_moderate_privacy"
+      noise_multiplier: 1.2
+      max_grad_norm: 1.0
+      target_epsilon: 5.0
+      epochs: 15
+      batch_size: 256
+    
+    - name: "dp_high_privacy"
+      noise_multiplier: 1.8
+      max_grad_norm: 1.0
+      target_epsilon: 3.0
+      epochs: 15
+      batch_size: 256
+
+# ===================================================================
+# Model Configuration
+# ===================================================================
+model:
+  # Baseline
+  baseline:
+    type: "logistic_regression"
+    max_iter: 1000
+    random_state: 42
+  
+  # DP-SGD
+  dp_model:
+    hidden_dims: [128, 64]
+    dropout: 0.3
+    learning_rate: 0.001
+
+# ===================================================================
+# Privacy Assessment (Gap 3: Rigorous Evaluation)
+# ===================================================================
+privacy_assessment:
+  # k-Anonymity risk
+  enable_reidentification_risk: true
+  
+  # DP model risk
+  enable_membership_inference: true
+  mia_sample_size: 1000
+  
+  # Privacy parameters
+  target_delta: 1.0e-5
+
+# ===================================================================
+# Output Configuration
+# ===================================================================
+output:
+  base_dir: "outputs"
+  save_anonymized_data: true
+  save_models: true
+  save_plots: true
+  save_logs: true
