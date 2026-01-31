@@ -18,7 +18,8 @@ sys.path.append(str(Path(__file__).parent.parent))
 from src.data.loader import DataLoader
 from src.decision.tradeoff_analyzer import TradeoffAnalyzer
 from src.decision.recommender import PrivacyRecommender
-from src.train.hybrid import create_hybrid_mechanism  # NEW: Import hybrid mechanism
+from src.train.hybrid import create_hybrid_mechanism  # Naive hybrid mechanism
+from src.train.hybrid_amplified import AmplifiedHybridMechanism  # NEW: Amplified hybrid
 
 logging.basicConfig(
     level=logging.INFO,
@@ -74,7 +75,8 @@ class ExperimentRunner:
         self._run_baseline()
         self._run_kanonymity_experiments()
         self._run_dpsgd_experiments()
-        self._run_hybrid_experiments()  # NEW: Hybrid mechanism experiments
+        self._run_hybrid_experiments()  # Naive hybrid mechanism experiments
+        self._run_amplified_hybrid_experiments()  # NEW: Amplified hybrid with privacy amplification
         
         # Aggregate results
         self._aggregate_results()
@@ -103,6 +105,14 @@ class ExperimentRunner:
         self.loader = DataLoader(self.config_path)
         self.loader.load_data()
         self.X_train, self.X_test, self.y_train, self.y_test = self.loader.get_train_test_split()
+        
+        # Create full dataframes for methods that need them (e.g., amplified hybrid)
+        self.train_data = self.X_train.copy()
+        self.train_data[self.config['dataset']['target_column']] = self.y_train.values
+        self.test_data = self.X_test.copy()
+        self.test_data[self.config['dataset']['target_column']] = self.y_test.values
+        
+        logger.info(f"✓ Train: {len(self.train_data):,} | Test: {len(self.test_data):,}")
         
         # Save processed data for reproducibility
         self.loader.save_processed_data(output_dir=str(self.output_base / "processed_data"))
@@ -546,6 +556,108 @@ class ExperimentRunner:
                 continue
         
         logger.info("\n✓ Hybrid mechanism experiments complete\n")
+    
+    def _run_amplified_hybrid_experiments(self):
+        """Run amplified hybrid privacy mechanism experiments (k-anonymity + DP-SGD with privacy amplification)."""
+        logger.info("\n" + "="*80)
+        logger.info("AMPLIFIED HYBRID MECHANISM EXPERIMENTS")
+        logger.info("Novel approach: Privacy Amplification via Group Subsampling")
+        logger.info("="*80)
+        
+        # Test configurations: different k values for amplification
+        # Strategy: Use higher base epsilon, get strong amplified epsilon via subsampling
+        amplified_configs = [
+            {'name': 'amplified_k5_eps0.6', 'k': 5, 'epsilon': 3.0},   # 3.0/5 ≈ 0.6
+            {'name': 'amplified_k10_eps0.3', 'k': 10, 'epsilon': 3.0}, # 3.0/10 = 0.3
+            {'name': 'amplified_k20_eps0.15', 'k': 20, 'epsilon': 3.0} # 3.0/20 = 0.15
+        ]
+        
+        for amp_config in amplified_configs:
+            try:
+                logger.info(f"\n{'-'*80}")
+                logger.info(f"Running: {amp_config['name']}")
+                logger.info(f"k={amp_config['k']}, base_ε={amp_config['epsilon']}, "
+                           f"expected_amplified_ε≈{amp_config['epsilon']/amp_config['k']:.2f}")
+                logger.info(f"{'-'*80}")
+                
+                output_dir = self.output_base / amp_config['name']
+                output_dir.mkdir(parents=True, exist_ok=True)
+                
+                # Save configuration
+                config_file = output_dir / "config.yaml"
+                with open(config_file, 'w') as f:
+                    yaml.dump(amp_config, f)
+                
+                # Create amplified hybrid mechanism
+                mechanism = AmplifiedHybridMechanism(
+                    k=amp_config['k'],
+                    epsilon=amp_config['epsilon'],
+                    delta=1e-5,
+                    qi_columns=self.config['dataset']['quasi_identifiers'],
+                    feature_columns=[col for col in self.train_data.columns 
+                                    if col not in self.config['dataset']['quasi_identifiers'] + 
+                                    self.config['dataset']['sensitive_attributes'] + ['readmitted']],
+                    target_column='readmitted',
+                    max_grad_norm=1.0,
+                    epochs=20,
+                    batch_size=32,
+                    lr=0.01,
+                    device='cpu'
+                )
+                
+                # Run experiment
+                results = mechanism.execute(
+                    train_df=self.train_data,
+                    test_df=self.test_data,
+                    output_dir=output_dir
+                )
+                
+                # Extract key metrics
+                amplified_guarantee = results['stage_4_amplified_guarantee']
+                evaluation = results['stage_5_evaluation']
+                subsampling = results['stage_2_subsampling']
+                partitioning = results['stage_1_partitioning']
+                
+                # Record results
+                self.results.append({
+                    'method': 'amplified_hybrid',
+                    'privacy_param': amp_config['name'],
+                    'k': amp_config['k'],
+                    'base_epsilon': amplified_guarantee['base_epsilon'],
+                    'base_delta': amplified_guarantee['base_delta'],
+                    'epsilon': amplified_guarantee['amplified_epsilon'],  # Use amplified as main epsilon
+                    'delta': amplified_guarantee['amplified_delta'],
+                    'amplified_epsilon': amplified_guarantee['amplified_epsilon'],
+                    'amplified_delta': amplified_guarantee['amplified_delta'],
+                    'amplification_factor': amplified_guarantee['amplification_factor'],
+                    'sampling_rate': amplified_guarantee['actual_sampling_rate'],
+                    'test_accuracy': evaluation['accuracy'],
+                    'test_auc': evaluation['auc_roc'],
+                    'test_f1': evaluation['f1_weighted'],
+                    'test_precision': evaluation['precision'],
+                    'test_recall': evaluation['recall'],
+                    'n_train_samples': subsampling['subsample_size'],
+                    'n_test_samples': len(self.test_data),
+                    'data_reduction_pct': subsampling['data_reduction_pct'],
+                    'num_groups': partitioning['num_groups']
+                })
+                
+                logger.info(f"\n✓ {amp_config['name']} complete:")
+                logger.info(f"  Base guarantee: (ε={amplified_guarantee['base_epsilon']:.3f}, "
+                           f"δ={amplified_guarantee['base_delta']:.6f})")
+                logger.info(f"  AMPLIFIED guarantee: (ε={amplified_guarantee['amplified_epsilon']:.3f}, "
+                           f"δ={amplified_guarantee['amplified_delta']:.6f})")
+                logger.info(f"  Privacy improvement: ~{amplified_guarantee['amplification_factor']:.1f}x")
+                logger.info(f"  Test accuracy: {evaluation['accuracy']:.4f}")
+                logger.info(f"  Test F1-score: {evaluation['f1_weighted']:.4f}")
+                
+            except Exception as e:
+                logger.error(f"Amplified hybrid experiment failed for {amp_config['name']}: {e}")
+                import traceback
+                logger.error(traceback.format_exc())
+                continue
+        
+        logger.info("\n✓ Amplified hybrid mechanism experiments complete\n")
     
     def _aggregate_results(self):
         """Aggregate all results into unified table."""

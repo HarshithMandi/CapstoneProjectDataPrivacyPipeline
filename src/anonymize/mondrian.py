@@ -165,6 +165,50 @@ class MondrianPartitioner:
         
         return anonymized
     
+    def partition_into_groups(self, df: pd.DataFrame) -> List[pd.DataFrame]:
+        """
+        Partition dataset into k-anonymity groups WITHOUT generalization.
+        Returns list of DataFrames preserving original values for subsampling.
+        Used for privacy amplification via group subsampling.
+        
+        Args:
+            df: Input DataFrame
+        
+        Returns:
+            List of DataFrames, one per equivalence class (each has >= k records)
+        """
+        logger.info(f"\n{'='*60}")
+        logger.info(f"MONDRIAN GROUP PARTITIONING (k={self.k})")
+        logger.info(f"Creating groups for privacy amplification")
+        logger.info(f"{'='*60}")
+        
+        # Reset partitions
+        self.partitions = []
+        
+        # Extract QI columns
+        qi_data = df[self.qi_columns].copy()
+        
+        # Build partitions
+        logger.info(f"Building k-anonymity partitions (k={self.k})...")
+        all_indices = list(df.index)
+        self._partition(qi_data, all_indices)
+        
+        logger.info(f"Created {len(self.partitions)} equivalence classes")
+        
+        # Convert partitions to list of DataFrames (preserving original values)
+        groups = []
+        for i, partition_indices in enumerate(self.partitions):
+            group_df = df.loc[partition_indices].copy()
+            groups.append(group_df)
+        
+        logger.info(f"Total groups: {len(groups)}")
+        logger.info(f"Min group size: {min(len(g) for g in groups)}")
+        logger.info(f"Max group size: {max(len(g) for g in groups)}")
+        logger.info(f"Mean group size: {np.mean([len(g) for g in groups]):.2f}")
+        logger.info(f"{'='*60}\n")
+        
+        return groups
+    
     def _compute_info_loss(self, original: pd.DataFrame, anonymized: pd.DataFrame) -> Dict:
         """
         Compute information loss metrics (Gap 3: rigorous utility evaluation).
