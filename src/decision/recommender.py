@@ -95,7 +95,7 @@ class PrivacyRecommender:
                              baseline_acc: float) -> pd.Series:
         """Apply decision logic to select best option."""
         
-        # If interpretability required, prefer k-anonymity
+        # If interpretability required, prefer k-anonymity (NOT hybrid)
         if interpretability:
             kanon = viable[viable['method'] == 'k-anonymity']
             if len(kanon) > 0:
@@ -104,7 +104,13 @@ class PrivacyRecommender:
         
         # Decision based on privacy requirement
         if privacy_req == 'high':
-            # Need formal guarantees: prefer DP-SGD with lowest epsilon
+            # Need MAXIMUM formal guarantees: prefer Hybrid with lowest composed risk
+            hybrid = viable[viable['method'].str.contains('Hybrid', na=False)]
+            if len(hybrid) > 0 and 'composed_reid_risk' in hybrid.columns:
+                # Choose hybrid with lowest composed re-identification risk
+                return hybrid.nsmallest(1, 'composed_reid_risk').iloc[0]
+            
+            # Fallback: DP-SGD with lowest epsilon
             dp = viable[viable['method'] == 'DP-SGD']
             if len(dp) > 0:
                 return dp.nsmallest(1, 'epsilon').iloc[0]
@@ -115,11 +121,16 @@ class PrivacyRecommender:
                     return kanon.nlargest(1, 'k').iloc[0]
         
         elif privacy_req == 'moderate':
-            # Balance privacy and utility: choose highest utility
+            # Balance privacy and utility: consider hybrid for best of both worlds
+            hybrid = viable[viable['method'].str.contains('Hybrid', na=False)]
+            if len(hybrid) > 0:
+                # Choose hybrid with best accuracy
+                return hybrid.nlargest(1, 'test_accuracy').iloc[0]
+            # Otherwise choose highest utility overall
             return viable.nlargest(1, 'test_accuracy').iloc[0]
         
         else:  # low
-            # Maximize utility
+            # Maximize utility (typically DP-SGD or Hybrid)
             return viable.nlargest(1, 'test_accuracy').iloc[0]
         
         # Default: highest utility
@@ -136,6 +147,15 @@ class PrivacyRecommender:
         if rec['method'] == 'k-anonymity':
             privacy_desc = f"k={int(rec['k'])} (each record indistinguishable from ≥{int(rec['k'])-1} others)"
             privacy_guarantee = f"k-anonymity with k={int(rec['k'])}"
+        elif 'Hybrid' in rec['method']:
+            # NEW: Handle hybrid mechanisms
+            k_val = int(rec['k']) if 'k' in rec and pd.notna(rec['k']) else 0
+            eps_val = rec['epsilon'] if 'epsilon' in rec else 0
+            composed_risk = rec.get('composed_reid_risk', 0)
+            privacy_desc = (f"Hybrid: k={k_val} + ε={eps_val:.2f} "
+                          f"(combined syntactic + semantic privacy, "
+                          f"composed re-ID risk: {composed_risk:.6f})")
+            privacy_guarantee = f"({k_val}, {eps_val:.2f}, {rec.get('delta', 1e-5)})-hybrid"
         else:
             privacy_desc = f"ε={rec['epsilon']:.2f}, δ={rec.get('delta', 1e-5)} (formal differential privacy)"
             privacy_guarantee = f"({rec['epsilon']:.2f}, {rec.get('delta', 1e-5)})-differential privacy"

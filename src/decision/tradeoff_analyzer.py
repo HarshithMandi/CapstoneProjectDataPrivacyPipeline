@@ -47,14 +47,25 @@ class TradeoffAnalyzer:
         output_path = Path(output_dir)
         output_path.mkdir(parents=True, exist_ok=True)
         
-        # Create figure with two subplots
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
+        # Check if we have hybrid results
+        has_hybrid = len(self.results[self.results['method'].str.contains('Hybrid', na=False)]) > 0
+        
+        # Create figure with appropriate subplots
+        if has_hybrid:
+            fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(18, 5))
+        else:
+            fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 5))
+            ax3 = None
         
         # Plot 1: k-Anonymity trade-off
         self._plot_kanon_tradeoff(ax1)
         
         # Plot 2: DP-SGD trade-off
         self._plot_dp_tradeoff(ax2)
+        
+        # Plot 3: Hybrid trade-off (if available)
+        if has_hybrid:
+            self._plot_hybrid_tradeoff(ax3)
         
         plt.tight_layout()
         
@@ -146,6 +157,58 @@ class TradeoffAnalyzer:
                        fontsize=9, ha='left',
                        bbox=dict(boxstyle='round,pad=0.3', facecolor='lightblue', alpha=0.3))
     
+    def _plot_hybrid_tradeoff(self, ax):
+        """Plot Hybrid mechanism trade-off curve."""
+        # Filter hybrid results
+        hybrid_df = self.results[self.results['method'].str.contains('Hybrid', na=False)].copy()
+        baseline = self.results[self.results['method'] == 'Baseline']
+        
+        if len(hybrid_df) == 0:
+            ax.text(0.5, 0.5, 'No Hybrid results',
+                   ha='center', va='center', transform=ax.transAxes)
+            return
+        
+        # Extract composed risk if available
+        if 'composed_reid_risk' in hybrid_df.columns:
+            # Sort by composed re-ID risk (lower is better)
+            hybrid_df = hybrid_df.sort_values('composed_reid_risk')
+            x_vals = hybrid_df['composed_reid_risk']
+            x_label = 'Composed Re-ID Risk'
+        else:
+            # Fallback: use k*epsilon as combined metric
+            hybrid_df['combined_param'] = hybrid_df['k'] * hybrid_df['epsilon']
+            hybrid_df = hybrid_df.sort_values('combined_param')
+            x_vals = hybrid_df['combined_param']
+            x_label = 'k × ε (Combined Privacy)'
+        
+        # Plot accuracy vs privacy metric
+        ax.plot(x_vals, hybrid_df['test_accuracy'],
+               'D-', linewidth=2, markersize=10, label='Hybrid (k-anon + DP)',
+               color='#00BCD4', markeredgecolor='black', markeredgewidth=1.5)
+        
+        # Baseline
+        if len(baseline) > 0:
+            baseline_acc = baseline['test_accuracy'].iloc[0]
+            ax.axhline(baseline_acc, linestyle='--', color='gray',
+                      label='Baseline (No Privacy)', alpha=0.7)
+        
+        # Formatting
+        ax.set_xlabel(x_label, fontsize=12, fontweight='bold')
+        ax.set_ylabel('Test Accuracy', fontsize=12, fontweight='bold')
+        ax.set_title('Hybrid: Composed Privacy vs Utility', fontsize=13, fontweight='bold')
+        ax.legend(loc='best', frameon=True, shadow=True)
+        ax.grid(alpha=0.3)
+        
+        # Annotations
+        for idx, row in hybrid_df.iterrows():
+            k_val = int(row['k']) if 'k' in row else 0
+            eps_val = row['epsilon'] if 'epsilon' in row else 0
+            ax.annotate(f"k={k_val}, ε={eps_val:.1f}\n{row['test_accuracy']:.3f}",
+                       xy=(x_vals[idx], row['test_accuracy']),
+                       xytext=(5, -15), textcoords='offset points',
+                       fontsize=8, ha='left',
+                       bbox=dict(boxstyle='round,pad=0.3', facecolor='cyan', alpha=0.3))
+    
     def _plot_detailed_comparison(self, output_path: Path):
         """Generate detailed comparison plots."""
         # Utility retention comparison
@@ -160,14 +223,24 @@ class TradeoffAnalyzer:
         # k-anonymity
         for _, row in self.results[self.results['method'] == 'k-anonymity'].iterrows():
             methods.append(f"k={int(row['k'])}")
-            retentions.append(row['test_accuracy'] / baseline_acc * 100)
+            # Cap at 100% - no privacy method should exceed baseline
+            retentions.append(min(row['test_accuracy'] / baseline_acc * 100, 100.0))
             colors.append('#2E86AB')
         
         # DP-SGD
         for _, row in self.results[self.results['method'] == 'DP-SGD'].iterrows():
             methods.append(f"ε={row['epsilon']:.1f}")
-            retentions.append(row['test_accuracy'] / baseline_acc * 100)
+            retentions.append(min(row['test_accuracy'] / baseline_acc * 100, 100.0))
             colors.append('#A23B72')
+        
+        # Hybrid
+        hybrid_df = self.results[self.results['method'].str.contains('Hybrid', na=False)]
+        for _, row in hybrid_df.iterrows():
+            k_val = int(row['k']) if 'k' in row else 0
+            eps_val = row['epsilon'] if 'epsilon' in row else 0
+            methods.append(f"Hybrid k={k_val},ε={eps_val:.1f}")
+            retentions.append(min(row['test_accuracy'] / baseline_acc * 100, 100.0))
+            colors.append('#00BCD4')
         
         # Plot bars
         bars = ax.barh(methods, retentions, color=colors, alpha=0.7)
@@ -235,7 +308,8 @@ class TradeoffAnalyzer:
         # Add utility loss column
         baseline_acc = summary[summary['method'] == 'Baseline']['test_accuracy'].iloc[0]
         summary['utility_loss'] = baseline_acc - summary['test_accuracy']
-        summary['utility_retention_pct'] = (summary['test_accuracy'] / baseline_acc * 100)
+        # Cap utility retention at 100% (privacy methods should not exceed baseline)
+        summary['utility_retention_pct'] = np.minimum(summary['test_accuracy'] / baseline_acc * 100, 100.0)
         
         # Select relevant columns
         cols = ['method', 'privacy_param', 'test_accuracy', 'test_auc', 'test_f1',

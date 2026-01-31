@@ -1,0 +1,1101 @@
+================================================================================
+PRIVACY-PRESERVING ANALYTICS FRAMEWORK - SYSTEM DESIGN DIAGRAMS (MERMAID)
+================================================================================
+Version: 2.0 - NOW WITH HYBRID MECHANISM
+Last Updated: January 28, 2026
+
+This file contains Mermaid diagrams for visualizing the complete system design.
+You can render these diagrams using:
+- Mermaid Live Editor: https://mermaid.live/
+- GitHub Markdown (paste in .md files)
+- VS Code Mermaid Preview Extension
+- Documentation tools (Sphinx, MkDocs with mermaid plugin)
+
+================================================================================
+1. HIGH-LEVEL SYSTEM ARCHITECTURE
+================================================================================
+
+```mermaid
+graph TB
+    subgraph Input["📥 INPUT LAYER"]
+        A[Raw Dataset<br/>diabetic_data.csv]
+        B[Configuration<br/>diabetes_schema.yaml]
+    end
+    
+    subgraph Processing["⚙️ PROCESSING LAYER"]
+        C[Data Loader<br/>loader.py]
+        D[Preprocessor<br/>Clean & Encode]
+        E[Train/Test Split<br/>80/20]
+    end
+    
+    subgraph Privacy["🔒 PRIVACY MECHANISMS"]
+        F[Baseline<br/>No Privacy]
+        G[k-Anonymity<br/>Mondrian]
+        H[DP-SGD<br/>Differential Privacy]
+        I_NEW[🆕 Hybrid<br/>k-Anon + DP-SGD]
+    end
+    
+    subgraph Evaluation["📊 EVALUATION LAYER"]
+        I[Utility Metrics<br/>Accuracy, AUC, F1]
+        J[Privacy Risk<br/>Re-ID, MIA]
+        K[Information Loss<br/>Generalization Rate]
+    end
+    
+    subgraph Analysis["🎯 ANALYSIS & DECISION"]
+        L[Tradeoff Analyzer<br/>Visualizations]
+        M[Recommender System<br/>Decision Framework]
+        N[Reports & Plots<br/>Results]
+    end
+    
+    subgraph Output["📤 OUTPUT LAYER"]
+        O[Anonymized Data<br/>CSV Files]
+        P[Trained Models<br/>PKL/PT Files]
+        Q[Metrics & Reports<br/>JSON/CSV/TXT]
+        R[Visualizations<br/>PNG Plots]
+    end
+    
+    A --> C
+    B --> C
+    C --> D
+    D --> E
+    E --> F
+    E --> G
+    E --> H
+    E --> I_NEW
+    
+    F --> I
+    G --> I
+    H --> I
+    I_NEW --> I
+    
+    G --> J
+    H --> J
+    
+    G --> K
+    
+    I --> L
+    J --> L
+    K --> L
+    
+    L --> M
+    M --> N
+    
+    F --> P
+    G --> O
+    G --> P
+    H --> P
+    I_NEW --> O
+    I_NEW --> P
+    
+    I --> Q
+    J --> Q
+    K --> Q
+    L --> R
+    N --> Q
+    
+    style Input fill:#e1f5ff
+    style Processing fill:#fff4e1
+    style Privacy fill:#ffe1e1
+    style Evaluation fill:#e1ffe1
+    style Analysis fill:#f0e1ff
+    style Output fill:#ffe1f5
+```
+
+================================================================================
+2. DETAILED DATA FLOW PIPELINE
+================================================================================
+
+```mermaid
+flowchart TD
+    Start([🚀 Start Experiment]) --> Config[Load Config YAML]
+    Config --> LoadData[Load Raw CSV<br/>101,766 records]
+    
+    LoadData --> CleanData{Handle Missing<br/>Values?}
+    CleanData -->|Drop rows| DropMissing[Drop 2,273 rows<br/>with missing QI/target]
+    CleanData -->|Impute| Impute[Impute Missing Values]
+    
+    DropMissing --> DropID[Drop Direct IDs<br/>encounter_id, patient_nbr]
+    Impute --> DropID
+    
+    DropID --> Encode[Encode Categorical<br/>LabelEncoder]
+    Encode --> Split[Train/Test Split<br/>79,594 / 19,899]
+    
+    Split --> SaveProcessed[Save Processed Data]
+    SaveProcessed --> Branch{Select Privacy<br/>Mechanism}
+    
+    Branch -->|Path 1| Baseline[BASELINE<br/>No Privacy]
+    Branch -->|Path 2| KAnon[K-ANONYMITY<br/>Mondrian]
+    Branch -->|Path 3| DPSGD[DP-SGD<br/>Private Training]
+    
+    Baseline --> TrainBaseline[Train Logistic<br/>Regression]
+    TrainBaseline --> EvalBaseline[Evaluate on Test Set]
+    EvalBaseline --> SaveBaseline[Save Model & Metrics]
+    
+    KAnon --> SetK{Select k value}
+    SetK -->|k=5| Mondrian5[Mondrian Algorithm<br/>k=5]
+    SetK -->|k=10| Mondrian10[Mondrian Algorithm<br/>k=10]
+    SetK -->|k=20| Mondrian20[Mondrian Algorithm<br/>k=20]
+    
+    Mondrian5 --> Partition5[Create 481<br/>Equivalence Classes]
+    Mondrian10 --> Partition10[Create 396<br/>Equivalence Classes]
+    Mondrian20 --> Partition20[Create 317<br/>Equivalence Classes]
+    
+    Partition5 --> Gen5[Generalize QI Values]
+    Partition10 --> Gen10[Generalize QI Values]
+    Partition20 --> Gen20[Generalize QI Values]
+    
+    Gen5 --> SaveAnon5[Save Anonymized Data]
+    Gen10 --> SaveAnon10[Save Anonymized Data]
+    Gen20 --> SaveAnon20[Save Anonymized Data]
+    
+    SaveAnon5 --> TrainAnon5[Train ML on<br/>Anonymized Data]
+    SaveAnon10 --> TrainAnon10[Train ML on<br/>Anonymized Data]
+    SaveAnon20 --> TrainAnon20[Train ML on<br/>Anonymized Data]
+    
+    TrainAnon5 --> RiskK5[Assess Re-ID Risk]
+    TrainAnon10 --> RiskK10[Assess Re-ID Risk]
+    TrainAnon20 --> RiskK20[Assess Re-ID Risk]
+    
+    DPSGD --> SetEpsilon{Select ε}
+    SetEpsilon -->|ε=1.9| DPLow[DP-SGD Low Privacy<br/>noise=0.8]
+    SetEpsilon -->|ε=0.8| DPMod[DP-SGD Moderate<br/>noise=1.2]
+    SetEpsilon -->|ε=0.5| DPHigh[DP-SGD High Privacy<br/>noise=1.8]
+    
+    DPLow --> TrainDPLow[Train Neural Net<br/>15 epochs]
+    DPMod --> TrainDPMod[Train Neural Net<br/>15 epochs]
+    DPHigh --> TrainDPHigh[Train Neural Net<br/>15 epochs]
+    
+    TrainDPLow --> AcctLow[Privacy Accounting<br/>RDP → ε,δ]
+    TrainDPMod --> AcctMod[Privacy Accounting<br/>RDP → ε,δ]
+    TrainDPHigh --> AcctHigh[Privacy Accounting<br/>RDP → ε,δ]
+    
+    SaveBaseline --> Aggregate[Aggregate All Results]
+    RiskK5 --> Aggregate
+    RiskK10 --> Aggregate
+    RiskK20 --> Aggregate
+    AcctLow --> Aggregate
+    AcctMod --> Aggregate
+    AcctHigh --> Aggregate
+    
+    Branch -->|Path 4 🆕| Hybrid[HYBRID<br/>k-Anon + DP-SGD]
+    
+    Hybrid --> SetHybrid{Select k & ε}
+    SetHybrid -->|k=5, ε=3| H1[Hybrid k5_eps3]
+    SetHybrid -->|k=10, ε=3| H2[Hybrid k10_eps3]
+    SetHybrid -->|k=5, ε=1| H3[Hybrid k5_eps1]
+    SetHybrid -->|k=20, ε=5| H4[Hybrid k20_eps5]
+    
+    H1 --> AnonH1[Stage 1: k-Anonymity]
+    H2 --> AnonH2[Stage 1: k-Anonymity]
+    H3 --> AnonH3[Stage 1: k-Anonymity]
+    H4 --> AnonH4[Stage 1: k-Anonymity]
+    
+    AnonH1 --> DPH1[Stage 2: DP-SGD Training]
+    AnonH2 --> DPH2[Stage 2: DP-SGD Training]
+    AnonH3 --> DPH3[Stage 2: DP-SGD Training]
+    AnonH4 --> DPH4[Stage 2: DP-SGD Training]
+    
+    DPH1 --> CompH1[Composed Guarantee]
+    DPH2 --> CompH2[Composed Guarantee]
+    DPH3 --> CompH3[Composed Guarantee]
+    DPH4 --> CompH4[Composed Guarantee]
+    
+    CompH1 --> Aggregate
+    CompH2 --> Aggregate
+    CompH3 --> Aggregate
+    CompH4 --> Aggregate
+    
+    Aggregate --> Analysis[Privacy-Utility<br/>Analysis]
+    Analysis --> Visualize[Generate Plots]
+    Analysis --> Recommend[Generate<br/>Recommendations]
+    
+    Visualize --> Done([✅ Complete])
+    Recommend --> Done
+    
+    style Start fill:#4CAF50,color:#fff
+    style Done fill:#4CAF50,color:#fff
+    style Branch fill:#FF9800,color:#fff
+    style SetK fill:#FF9800,color:#fff
+    style SetEpsilon fill:#FF9800,color:#fff
+    style Baseline fill:#2196F3,color:#fff
+    style KAnon fill:#E91E63,color:#fff
+    style DPSGD fill:#9C27B0,color:#fff
+    style Hybrid fill:#00BCD4,color:#fff
+    style SetHybrid fill:#FF9800,color:#fff
+```
+
+================================================================================
+3. K-ANONYMITY MONDRIAN ALGORITHM FLOW
+================================================================================
+
+```mermaid
+flowchart TD
+    Start([Input Dataset D<br/>with QI columns]) --> Init[Initialize:<br/>P = {D}<br/>All data in one partition]
+    
+    Init --> CheckPartitions{Any partition<br/>|P| >= 2k?}
+    
+    CheckPartitions -->|No| Done[All partitions<br/>have size k to 2k-1]
+    CheckPartitions -->|Yes| SelectP[Select partition P<br/>where |P| >= 2k]
+    
+    SelectP --> CalcWidth[Calculate normalized width<br/>for each QI dimension]
+    
+    CalcWidth --> Formula1["For each QI attribute a:<br/>NW(a) = (max(a) - min(a)) / range(a)"]
+    
+    Formula1 --> ChooseDim[Choose dimension d<br/>with maximum NW]
+    
+    ChooseDim --> FindMedian[Find median value<br/>in dimension d]
+    
+    FindMedian --> Split[Split P into:<br/>P_left: records <= median<br/>P_right: records > median]
+    
+    Split --> CheckSizes{Both P_left<br/>and P_right<br/>have size >= k?}
+    
+    CheckSizes -->|Yes| Replace[Replace P with<br/>P_left and P_right]
+    CheckSizes -->|No| Unsplittable[Mark P as<br/>unsplittable]
+    
+    Replace --> CheckPartitions
+    Unsplittable --> CheckPartitions
+    
+    Done --> Generalize[For each partition P:<br/>Generalize QI values]
+    
+    Generalize --> GenNumeric{Attribute type?}
+    
+    GenNumeric -->|Numeric| RangeGen["Replace values with<br/>[min, max] range"]
+    GenNumeric -->|Categorical| ModeGen[Replace with most<br/>common value or '*']
+    
+    RangeGen --> NextAttr{More<br/>attributes?}
+    ModeGen --> NextAttr
+    
+    NextAttr -->|Yes| Generalize
+    NextAttr -->|No| CalcMetrics[Calculate Metrics:<br/>- Equivalence classes<br/>- Information loss<br/>- Generalization rate]
+    
+    CalcMetrics --> Output([Output:<br/>Anonymized Dataset])
+    
+    style Start fill:#4CAF50,color:#fff
+    style Output fill:#4CAF50,color:#fff
+    style CheckPartitions fill:#FF9800,color:#fff
+    style CheckSizes fill:#FF9800,color:#fff
+    style GenNumeric fill:#FF9800,color:#fff
+    style NextAttr fill:#FF9800,color:#fff
+    style Formula1 fill:#E3F2FD
+```
+
+================================================================================
+4. HYBRID MECHANISM FLOW (k-Anonymity + DP-SGD) 🆕
+================================================================================
+
+```mermaid
+flowchart TD
+    Start([Input: Training Data<br/>X_train, y_train]) --> InitHybrid[Initialize Hybrid<br/>Orchestrator]
+    
+    InitHybrid --> SetParams[Set Parameters:<br/>k: anonymity level<br/>ε: DP budget<br/>σ: noise multiplier<br/>C: gradient clip]
+    
+    SetParams --> Stage1[STAGE 1:<br/>K-ANONYMITY PREPROCESSING]
+    
+    Stage1 --> CreateAnon[Create Anonymization<br/>Preprocessor]
+    CreateAnon --> MondrianAnon[Apply Mondrian<br/>Partitioning]
+    
+    MondrianAnon --> PartitionData[Create k Equivalence<br/>Classes]
+    PartitionData --> GeneralizeQI[Generalize<br/>Quasi-Identifiers]
+    
+    GeneralizeQI --> CalcStats1[Calculate Stage 1 Stats:<br/>- Equivalence classes<br/>- Information loss<br/>- Prosecutor risk = 1/k]
+    
+    CalcStats1 --> AnonData[Anonymized Dataset<br/>X_anon, y_anon]
+    
+    AnonData --> Stage2[STAGE 2:<br/>DP-SGD TRAINING]
+    
+    Stage2 --> InitModel[Initialize Neural<br/>Network Model]
+    InitModel --> AttachPrivacy[Attach Opacus<br/>Privacy Engine]
+    
+    AttachPrivacy --> TrainLoop{Training<br/>Epoch?}
+    
+    TrainLoop -->|Yes| BatchProcess[Process Batch]
+    BatchProcess --> ClipGrads[Clip Gradients<br/>by max_grad_norm]
+    ClipGrads --> AddNoise[Add Gaussian Noise<br/>σ·C]
+    AddNoise --> UpdateModel[Update Model<br/>Parameters]
+    UpdateModel --> TrainLoop
+    
+    TrainLoop -->|No| CalcPrivacy[Calculate Privacy<br/>Spent: ε_achieved]
+    
+    CalcPrivacy --> CalcStats2[Calculate Stage 2 Stats:<br/>- Achieved ε<br/>- Model accuracy<br/>- DP guarantee (ε,δ)]
+    
+    CalcStats2 --> Stage3[STAGE 3:<br/>COMPOSED GUARANTEE]
+    
+    Stage3 --> ComposePrivacy[Compose Privacy<br/>Calculator]
+    
+    ComposePrivacy --> SyntacticG[Syntactic Guarantee:<br/>k-anonymity<br/>Prosecutor risk: 1/k]
+    ComposePrivacy --> SemanticG[Semantic Guarantee:<br/>(ε,δ)-DP<br/>Privacy loss: ε]
+    
+    SyntacticG --> ComposedMetric[Composed Metrics]
+    SemanticG --> ComposedMetric
+    
+    ComposedMetric --> CalcComposed["Calculate Combined:<br/>• Re-ID risk: (1/k)·(e^ε-1)/(e^ε+1)<br/>• Privacy amplification: 1/(k·e^ε)<br/>• Defense layers: 2"]
+    
+    CalcComposed --> Stage4[STAGE 4:<br/>UTILITY EVALUATION]
+    
+    Stage4 --> EvalTest[Evaluate on<br/>Test Set]
+    EvalTest --> UtilityMetrics[Utility Metrics:<br/>- Accuracy<br/>- AUC<br/>- F1-Score]
+    
+    UtilityMetrics --> FinalResults[Final Results:<br/>(k, ε, δ)-hybrid guarantee<br/>+ utility metrics]
+    
+    FinalResults --> SaveAll[Save All Artifacts:<br/>- Anonymized data<br/>- Trained model<br/>- Composed guarantee<br/>- Metrics]
+    
+    SaveAll --> End([Hybrid Mechanism<br/>Complete])
+    
+    style Start fill:#4CAF50,color:#fff
+    style End fill:#4CAF50,color:#fff
+    style Stage1 fill:#FF9800,color:#fff
+    style Stage2 fill:#2196F3,color:#fff
+    style Stage3 fill:#9C27B0,color:#fff
+    style Stage4 fill:#00BCD4,color:#fff
+    style TrainLoop fill:#FF5722,color:#fff
+    style CalcComposed fill:#E3F2FD
+```
+
+================================================================================
+5. DP-SGD TRAINING ALGORITHM FLOW
+================================================================================
+
+```mermaid
+flowchart TD
+    Start([Initialize Neural Network<br/>θ₀, hyperparameters]) --> SetParams[Set Parameters:<br/>C: clipping norm<br/>σ: noise multiplier<br/>L: batch size<br/>T: epochs]
+    
+    SetParams --> InitAcct[Initialize Privacy<br/>Accountant]
+    
+    InitAcct --> EpochLoop{Epoch t<br/>< T?}
+    
+    EpochLoop -->|No| FinalPrivacy[Compute Final Privacy:<br/>Convert RDP to ε,δ]
+    EpochLoop -->|Yes| Shuffle[Shuffle Training Data]
+    
+    Shuffle --> BatchLoop{More<br/>batches?}
+    
+    BatchLoop -->|No| UpdateEpoch[t = t + 1]
+    BatchLoop -->|Yes| SampleBatch[Sample minibatch B<br/>of size L]
+    
+    SampleBatch --> PerExample[For each example i in B:<br/>Compute per-example gradient]
+    
+    PerExample --> CompGrad["gᵢ = ∇θ ℓ(θ, xᵢ)"]
+    
+    CompGrad --> ClipGrad[Clip each gradient:<br/>ḡᵢ = gᵢ / max(1, ‖gᵢ‖₂/C)]
+    
+    ClipGrad --> ClipFormula["If ‖gᵢ‖₂ > C:<br/>  ḡᵢ = gᵢ × (C/‖gᵢ‖₂)<br/>Else:<br/>  ḡᵢ = gᵢ"]
+    
+    ClipFormula --> AvgGrad[Average clipped gradients:<br/>ḡ = (1/L) Σᵢ ḡᵢ]
+    
+    AvgGrad --> AddNoise[Add Gaussian noise:<br/>g̃ = ḡ + N(0, σ²C²I)]
+    
+    AddNoise --> NoiseFormula["Sample noise:<br/>z ~ N(0, σ²C²I)<br/>g̃ = ḡ + z"]
+    
+    NoiseFormula --> UpdateParams[Update parameters:<br/>θₜ₊₁ = θₜ - η·g̃]
+    
+    UpdateParams --> TrackPrivacy[Update Privacy<br/>Accountant with RDP]
+    
+    TrackPrivacy --> BatchLoop
+    
+    UpdateEpoch --> EpochLoop
+    
+    FinalPrivacy --> PrivacyCalc["Final Privacy Budget:<br/>(ε, δ)-DP<br/>ε computed from RDP<br/>δ = 1/n²"]
+    
+    PrivacyCalc --> Evaluate[Evaluate Model<br/>on Test Set]
+    
+    Evaluate --> SaveModel[Save:<br/>- Model weights<br/>- Privacy metrics<br/>- Performance metrics]
+    
+    SaveModel --> End([Training Complete])
+    
+    style Start fill:#4CAF50,color:#fff
+    style End fill:#4CAF50,color:#fff
+    style EpochLoop fill:#FF9800,color:#fff
+    style BatchLoop fill:#FF9800,color:#fff
+    style ClipFormula fill:#E3F2FD
+    style NoiseFormula fill:#E3F2FD
+    style PrivacyCalc fill:#E3F2FD
+```
+
+================================================================================
+6. PRIVACY RISK ASSESSMENT FLOW
+================================================================================
+
+```mermaid
+flowchart TD
+    Start([Input: Protected Data<br/>+ Privacy Mechanism]) --> Type{Mechanism<br/>Type?}
+    
+    Type -->|k-anonymity| KAnonRisk[K-Anonymity<br/>Risk Assessment]
+    Type -->|DP-SGD| DPRisk[Differential Privacy<br/>Risk Assessment]
+    
+    subgraph KAnonymity["K-ANONYMITY RISK EVALUATION"]
+        KAnonRisk --> CountEC[Count Equivalence<br/>Classes]
+        CountEC --> CalcSizes[Calculate Class Sizes:<br/>min, max, avg, std]
+        CalcSizes --> Prosecutor["Prosecutor Risk:<br/>P = 1/k"]
+        Prosecutor --> Journalist["Journalist Risk:<br/>P = 1 - (1-1/k)ⁿ"]
+        Journalist --> Marketer["Marketer Risk:<br/>E[re-id] = n/k"]
+        Marketer --> BKAttack[Simulate Background<br/>Knowledge Attack]
+        BKAttack --> LinkageAttack[Simulate Linkage<br/>Attack with Aux Data]
+        LinkageAttack --> KRiskReport[Generate Risk Report:<br/>- Risk levels<br/>- Vulnerable classes<br/>- Attack success rates]
+    end
+    
+    subgraph DifferentialPrivacy["DIFFERENTIAL PRIVACY RISK EVALUATION"]
+        DPRisk --> ExtractEpsilon[Extract Privacy<br/>Parameters: ε, δ]
+        ExtractEpsilon --> TheoreticalBound["Theoretical Bound:<br/>P(attack) ≤ (eᵉ-1)/(eᵉ+1)"]
+        TheoreticalBound --> MIASetup[Setup Membership<br/>Inference Attack]
+        MIASetup --> ShadowModels[Train Shadow Models<br/>on known data]
+        ShadowModels --> AttackModel[Train Attack Classifier:<br/>Member vs Non-member]
+        AttackModel --> TestMIA[Test on Target Model]
+        TestMIA --> CalcAdvantage[Calculate Attack<br/>Advantage over Random]
+        CalcAdvantage --> AttributeInf[Attribute Inference<br/>Test]
+        AttributeInf --> DPRiskReport[Generate Risk Report:<br/>- Attack success rate<br/>- Comparison to bound<br/>- Confidence scores]
+    end
+    
+    KRiskReport --> CombineRisks[Combine Risk<br/>Assessments]
+    DPRiskReport --> CombineRisks
+    
+    CombineRisks --> RiskMatrix[Create Risk Matrix:<br/>- Threat models<br/>- Likelihood<br/>- Impact]
+    
+    RiskMatrix --> Recommendations[Generate<br/>Recommendations:<br/>- Risk mitigation<br/>- Parameter tuning<br/>- Alternative mechanisms]
+    
+    Recommendations --> Output([Output:<br/>Risk Assessment Report])
+    
+    style Start fill:#4CAF50,color:#fff
+    style Output fill:#4CAF50,color:#fff
+    style Type fill:#FF9800,color:#fff
+    style KAnonymity fill:#FFE0E0
+    style DifferentialPrivacy fill:#E0E0FF
+```
+
+================================================================================
+7. DECISION FRAMEWORK & RECOMMENDATION SYSTEM
+================================================================================
+
+```mermaid
+flowchart TD
+    Start([User Requirements]) --> GatherReqs[Gather Requirements:<br/>- Privacy level<br/>- Utility threshold<br/>- Interpretability<br/>- Regulatory needs]
+    
+    GatherReqs --> DefineScenario{Define<br/>Scenario}
+    
+    DefineScenario -->|High Stakes| HighPrivacy[HIGH PRIVACY<br/>HIPAA/GDPR Compliance]
+    DefineScenario -->|Transparency| ModPrivacy[MODERATE PRIVACY<br/>+ Interpretability]
+    DefineScenario -->|Performance| MaxUtility[MAXIMUM UTILITY<br/>Low Privacy OK]
+    
+    subgraph HighPrivacyPath["HIGH PRIVACY SCENARIO"]
+        HighPrivacy --> HP_Thresh[Utility Threshold:<br/>≥ 80% of baseline]
+        HP_Thresh --> HP_Formal[Require Formal<br/>Guarantees: YES]
+        HP_Formal --> HP_Filter[Filter Mechanisms]
+        HP_Filter --> HP_Candidates[Viable Candidates:<br/>- DP-SGD ε=0.5<br/>- DP-SGD ε=0.8<br/>- k-anonymity k=20]
+        HP_Candidates --> HP_Score[Score by Privacy<br/>Strength]
+        HP_Score --> HP_Recommend[RECOMMEND:<br/>DP-SGD ε=0.5<br/>Acc: 56.8%<br/>Privacy: ε=0.48]
+    end
+    
+    subgraph ModPrivacyPath["MODERATE PRIVACY + INTERPRETABILITY"]
+        ModPrivacy --> MP_Thresh[Utility Threshold:<br/>≥ 90% of baseline]
+        MP_Thresh --> MP_Interp[Require<br/>Interpretability: YES]
+        MP_Interp --> MP_Filter[Filter Mechanisms:<br/>Exclude DP-SGD]
+        MP_Filter --> MP_Candidates[Viable Candidates:<br/>- k-anonymity k=5<br/>- k-anonymity k=10<br/>- k-anonymity k=20]
+        MP_Candidates --> MP_Score[Score by Privacy<br/>Strength]
+        MP_Score --> MP_Recommend[RECOMMEND:<br/>k-anonymity k=20<br/>Acc: 53.6%<br/>Risk: 5% per record]
+    end
+    
+    subgraph MaxUtilityPath["MAXIMUM UTILITY SCENARIO"]
+        MaxUtility --> MU_Thresh[Utility Threshold:<br/>≥ 95% of baseline]
+        MU_Thresh --> MU_Filter[Filter by Utility]
+        MU_Filter --> MU_Candidates[Viable Candidates:<br/>- DP-SGD ε=1.9<br/>- DP-SGD ε=0.8<br/>- DP-SGD ε=0.5]
+        MU_Candidates --> MU_Score[Score by Accuracy]
+        MU_Score --> MU_Recommend[RECOMMEND:<br/>DP-SGD ε=0.8<br/>Acc: 57.0%<br/>Privacy: ε=0.84]
+    end
+    
+    HP_Recommend --> GenerateReport[Generate Report]
+    MP_Recommend --> GenerateReport
+    MU_Recommend --> GenerateReport
+    
+    GenerateReport --> ReportSections[Report Sections:<br/>- Recommendation<br/>- Justification<br/>- Risk profile<br/>- Implementation guide]
+    
+    ReportSections --> Visualization[Generate Visualizations:<br/>- Privacy-utility curve<br/>- Comparison table<br/>- Pareto frontier]
+    
+    Visualization --> UserReview{User<br/>Accepts?}
+    
+    UserReview -->|No| Adjust[Adjust Parameters<br/>or Constraints]
+    UserReview -->|Yes| FinalDecision[Final Decision<br/>Documented]
+    
+    Adjust --> GatherReqs
+    FinalDecision --> Output([Output:<br/>Decision Report +<br/>Implementation Plan])
+    
+    style Start fill:#4CAF50,color:#fff
+    style Output fill:#4CAF50,color:#fff
+    style DefineScenario fill:#FF9800,color:#fff
+    style UserReview fill:#FF9800,color:#fff
+    style HighPrivacyPath fill:#FFEBEE
+    style ModPrivacyPath fill:#FFF3E0
+    style MaxUtilityPath fill:#E8F5E9
+```
+
+================================================================================
+8. MODULE INTERACTION DIAGRAM
+================================================================================
+
+```mermaid
+graph TB
+    subgraph UI["🖥️ USER INTERFACE"]
+        CLI[Command Line<br/>run_experiments.py]
+        CONFIG[Config File<br/>diabetes_schema.yaml]
+    end
+    
+    subgraph DataModule["📊 DATA MODULE"]
+        LOADER[DataLoader<br/>src/data/loader.py]
+        PREP[Preprocessor<br/>Encoding, Splitting]
+    end
+    
+    subgraph PrivacyModule["🔒 PRIVACY MODULE"]
+        MONDRIAN[MondrianPartitioner<br/>src/anonymize/mondrian.py]
+        GENERALIZER[Generalizers<br/>src/anonymize/generalizers.py]
+        DPTRAINER[DPTrainer<br/>src/train/dp_sgd.py]
+        HYBRID[🆕 HybridOrchestrator<br/>src/train/hybrid.py]
+    end
+    
+    subgraph TrainModule["🎓 TRAINING MODULE"]
+        BASELINE[BaselineTrainer<br/>src/train/baseline.py]
+    end
+    
+    subgraph EvalModule["📈 EVALUATION MODULE"]
+        METRICS[MetricsCalculator<br/>src/eval/metrics.py]
+        DOWNSTREAM[DownstreamEvaluator<br/>src/eval/downstream.py]
+    end
+    
+    subgraph RiskModule["⚠️ RISK ASSESSMENT"]
+        REID[ReIdentificationRisk<br/>src/risk/reidentification.py]
+        MIA[MembershipInference<br/>src/risk/membership_inference.py]
+    end
+    
+    subgraph DecisionModule["🎯 DECISION SUPPORT"]
+        TRADEOFF[TradeoffAnalyzer<br/>src/decision/tradeoff_analyzer.py]
+        RECOMMENDER[PrivacyRecommender<br/>src/decision/recommender.py]
+    end
+    
+    subgraph OutputModule["💾 OUTPUT"]
+        MODELS[Models<br/>PKL/PT files]
+        DATA[Anonymized Data<br/>CSV files]
+        REPORTS[Reports<br/>JSON/TXT/CSV]
+        PLOTS[Visualizations<br/>PNG files]
+    end
+    
+    CLI --> LOADER
+    CONFIG --> LOADER
+    CONFIG --> MONDRIAN
+    CONFIG --> DPTRAINER
+    CONFIG --> BASELINE
+    
+    LOADER --> PREP
+    PREP --> BASELINE
+    PREP --> MONDRIAN
+    PREP --> DPTRAINER
+    PREP --> HYBRID
+    
+    HYBRID --> MONDRIAN
+    HYBRID --> DPTRAINER
+    
+    MONDRIAN --> GENERALIZER
+    GENERALIZER --> DATA
+    
+    BASELINE --> MODELS
+    DPTRAINER --> MODELS
+    HYBRID --> MODELS
+    HYBRID --> DATA
+    
+    BASELINE --> METRICS
+    MONDRIAN --> DOWNSTREAM
+    DPTRAINER --> METRICS
+    
+    DOWNSTREAM --> METRICS
+    
+    MONDRIAN --> REID
+    DPTRAINER --> MIA
+    
+    METRICS --> TRADEOFF
+    REID --> TRADEOFF
+    MIA --> TRADEOFF
+    
+    TRADEOFF --> RECOMMENDER
+    
+    METRICS --> REPORTS
+    REID --> REPORTS
+    MIA --> REPORTS
+    TRADEOFF --> PLOTS
+    RECOMMENDER --> REPORTS
+    
+    style UI fill:#E3F2FD
+    style DataModule fill:#FFF9C4
+    style PrivacyModule fill:#FFEBEE
+    style TrainModule fill:#F3E5F5
+    style EvalModule fill:#E0F2F1
+    style RiskModule fill:#FFE0B2
+    style DecisionModule fill:#F1F8E9
+    style OutputModule fill:#FCE4EC
+```
+
+================================================================================
+9. DATA SCHEMA & FLOW
+================================================================================
+
+```mermaid
+erDiagram
+    RAW_DATA ||--o{ PREPROCESSED_DATA : "cleaned"
+    PREPROCESSED_DATA ||--o{ TRAIN_DATA : "split"
+    PREPROCESSED_DATA ||--o{ TEST_DATA : "split"
+    
+    TRAIN_DATA ||--o{ BASELINE_MODEL : "trains"
+    TRAIN_DATA ||--o{ ANONYMIZED_DATA : "anonymizes"
+    TRAIN_DATA ||--o{ DP_MODEL : "trains_with_DP"
+    TRAIN_DATA ||--o{ HYBRID_MODEL : "🆕 trains_with_hybrid"
+    
+    ANONYMIZED_DATA ||--o{ DOWNSTREAM_MODEL : "trains"
+    ANONYMIZED_DATA ||--o{ HYBRID_MODEL : "🆕 trains_DP_on_anon"
+    
+    TEST_DATA ||--o{ BASELINE_METRICS : "evaluates"
+    TEST_DATA ||--o{ KANON_METRICS : "evaluates"
+    TEST_DATA ||--o{ DP_METRICS : "evaluates"
+    TEST_DATA ||--o{ HYBRID_METRICS : "🆕 evaluates"
+    
+    ANONYMIZED_DATA ||--o{ REID_RISK : "assesses"
+    DP_MODEL ||--o{ MIA_RISK : "assesses"
+    HYBRID_MODEL ||--o{ COMPOSED_RISK : "🆕 assesses"
+    
+    BASELINE_METRICS ||--o{ EXPERIMENT_RESULTS : "aggregates"
+    KANON_METRICS ||--o{ EXPERIMENT_RESULTS : "aggregates"
+    DP_METRICS ||--o{ EXPERIMENT_RESULTS : "aggregates"
+    HYBRID_METRICS ||--o{ EXPERIMENT_RESULTS : "🆕 aggregates"
+    REID_RISK ||--o{ EXPERIMENT_RESULTS : "aggregates"
+    MIA_RISK ||--o{ EXPERIMENT_RESULTS : "aggregates"
+    COMPOSED_RISK ||--o{ EXPERIMENT_RESULTS : "🆕 aggregates"
+    
+    EXPERIMENT_RESULTS ||--o{ DECISION_REPORT : "analyzes"
+    EXPERIMENT_RESULTS ||--o{ VISUALIZATIONS : "plots"
+    
+    RAW_DATA {
+        int encounter_id PK
+        int patient_nbr
+        string race
+        string gender
+        string age
+        int admission_type_id
+        int discharge_disposition_id
+        int time_in_hospital
+        int num_lab_procedures
+        string diag_1
+        string diag_2
+        string diag_3
+        string readmitted
+    }
+    
+    PREPROCESSED_DATA {
+        int race_encoded
+        int gender_encoded
+        int age_encoded
+        int admission_type_id
+        int discharge_disposition_id
+        float time_in_hospital_scaled
+        float num_lab_procedures_scaled
+        int readmitted_encoded
+    }
+    
+    ANONYMIZED_DATA {
+        string race_generalized
+        string gender_generalized
+        string age_range
+        string admission_type_range
+        string discharge_disposition_range
+        float time_in_hospital_scaled
+        int readmitted_encoded
+        int equivalence_class_id
+    }
+    
+    EXPERIMENT_RESULTS {
+        string method
+        string privacy_param
+        float test_accuracy
+        float test_auc
+        float test_f1
+        float privacy_epsilon
+        float privacy_delta
+        int k_guarantee
+        float prosecutor_risk
+        string timestamp
+    }
+    
+    DECISION_REPORT {
+        string scenario
+        string recommended_method
+        string privacy_param
+        float accuracy
+        float utility_retention
+        string justification
+        string risk_profile
+    }
+```
+
+================================================================================
+10. PRIVACY-UTILITY TRADEOFF VISUALIZATION STRUCTURE
+================================================================================
+
+```mermaid
+graph LR
+    subgraph Inputs["INPUTS"]
+        A[Baseline Metrics<br/>Acc: 56.6%]
+        B[k=5 Metrics<br/>Acc: 53.6%, Risk: 20%]
+        C[k=10 Metrics<br/>Acc: 53.6%, Risk: 10%]
+        D[k=20 Metrics<br/>Acc: 53.6%, Risk: 5%]
+        E[ε=1.9 Metrics<br/>Acc: 57.0%]
+        F[ε=0.8 Metrics<br/>Acc: 57.0%]
+        G[ε=0.5 Metrics<br/>Acc: 56.8%]
+        H[🆕 Hybrid k5_eps3<br/>Composed Risk]
+        I[🆕 Hybrid k10_eps3<br/>Composed Risk]
+        J[🆕 Hybrid k5_eps1<br/>Composed Risk]
+        K[🆕 Hybrid k20_eps5<br/>Composed Risk]
+    end
+    
+    subgraph Processing["ANALYSIS"]
+        H[Calculate Utility<br/>Retention]
+        I[Quantify Privacy<br/>Protection]
+        J[Identify Pareto<br/>Optimal Points]
+    end
+    
+    subgraph Visualizations["VISUALIZATIONS"]
+        K[Privacy-Utility<br/>Scatterplot]
+        L[Utility Retention<br/>Bar Chart]
+        M[Risk Comparison<br/>Table]
+        N[Pareto Frontier<br/>Curve]
+    end
+    
+    A --> H
+    B --> H
+    C --> H
+    D --> H
+    E --> H
+    F --> H
+    G --> H
+    H --> H
+    I --> H
+    J --> H
+    K --> H
+    
+    B --> I
+    C --> I
+    D --> I
+    E --> I
+    F --> I
+    G --> I
+    H --> I
+    I --> I
+    J --> I
+    K --> I
+    
+    H --> J
+    I --> J
+    
+    J --> K
+    J --> L
+    J --> M
+    J --> N
+    
+    style Inputs fill:#E3F2FD
+    style Processing fill:#FFF9C4
+    style Visualizations fill:#C8E6C9
+```
+
+================================================================================
+11. DEPLOYMENT ARCHITECTURE (FUTURE)
+================================================================================
+
+```mermaid
+graph TB
+    subgraph Client["👥 CLIENT TIER"]
+        WebUI[Web Dashboard]
+        API_Client[API Client]
+        CLI_Tool[CLI Tool]
+    end
+    
+    subgraph Gateway["🚪 API GATEWAY"]
+        LoadBalancer[Load Balancer<br/>NGINX]
+        Auth[Authentication<br/>JWT/OAuth]
+        RateLimit[Rate Limiting]
+    end
+    
+    subgraph Application["⚙️ APPLICATION TIER"]
+        REST_API[REST API<br/>Flask/FastAPI]
+        JobQueue[Job Queue<br/>Celery/Redis]
+        Worker1[Worker Node 1]
+        Worker2[Worker Node 2]
+        WorkerN[Worker Node N]
+    end
+    
+    subgraph Services["🔧 SERVICES"]
+        DataService[Data Service<br/>Loading & Preprocessing]
+        PrivacyService[Privacy Service<br/>k-anon, DP-SGD, 🆕 Hybrid]
+        EvalService[Evaluation Service<br/>Metrics & Risk]
+        DecisionService[Decision Service<br/>Recommendations]
+    end
+    
+    subgraph Storage["💾 STORAGE TIER"]
+        Database[(PostgreSQL<br/>Metadata)]
+        FileStore[(Object Storage<br/>S3/MinIO)]
+        Cache[(Redis Cache)]
+        ModelRegistry[(Model Registry<br/>MLflow)]
+    end
+    
+    subgraph Monitoring["📊 MONITORING"]
+        Logging[Centralized Logging<br/>ELK Stack]
+        Metrics[Metrics Collection<br/>Prometheus]
+        Tracing[Distributed Tracing<br/>Jaeger]
+        Alerting[Alerting<br/>Grafana]
+    end
+    
+    WebUI --> LoadBalancer
+    API_Client --> LoadBalancer
+    CLI_Tool --> LoadBalancer
+    
+    LoadBalancer --> Auth
+    Auth --> RateLimit
+    RateLimit --> REST_API
+    
+    REST_API --> JobQueue
+    JobQueue --> Worker1
+    JobQueue --> Worker2
+    JobQueue --> WorkerN
+    
+    Worker1 --> DataService
+    Worker2 --> PrivacyService
+    WorkerN --> EvalService
+    
+    DataService --> DecisionService
+    PrivacyService --> DecisionService
+    EvalService --> DecisionService
+    
+    DataService --> Database
+    DataService --> FileStore
+    PrivacyService --> FileStore
+    EvalService --> Database
+    DecisionService --> Cache
+    
+    DataService --> ModelRegistry
+    PrivacyService --> ModelRegistry
+    
+    REST_API --> Logging
+    Worker1 --> Logging
+    Worker2 --> Logging
+    WorkerN --> Logging
+    
+    REST_API --> Metrics
+    DataService --> Metrics
+    PrivacyService --> Metrics
+    
+    Metrics --> Alerting
+    Logging --> Alerting
+    
+    style Client fill:#E3F2FD
+    style Gateway fill:#FFF9C4
+    style Application fill:#FFEBEE
+    style Services fill:#F3E5F5
+    style Storage fill:#E0F2F1
+    style Monitoring fill:#FFF3E0
+```
+
+================================================================================
+12. EXPERIMENT EXECUTION SEQUENCE
+================================================================================
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant CLI as run_experiments.py
+    participant Config as Configuration
+    participant Data as DataLoader
+    participant Base as BaselineTrainer
+    participant KAnon as MondrianAnonymizer
+    participant DP as DPTrainer
+    participant Hybrid as HybridOrchestrator
+    participant Eval as Evaluator
+    participant Risk as RiskAssessor
+    participant Decision as Recommender
+    participant Output as OutputManager
+    
+    User->>CLI: python run_experiments.py
+    CLI->>Config: Load diabetes_schema.yaml
+    Config-->>CLI: Config parameters
+    
+    CLI->>Data: Load & preprocess data
+    Data->>Data: Clean, encode, split
+    Data-->>CLI: Train/test sets (79,594/19,899)
+    
+    rect rgb(200, 230, 255)
+        Note over CLI,Base: BASELINE PHASE
+        CLI->>Base: Train without privacy
+        Base->>Base: Logistic Regression
+        Base->>Eval: Evaluate
+        Eval-->>Base: Acc: 56.6%, AUC: 0.633
+        Base-->>Output: Save model & metrics
+    end
+    
+    rect rgb(255, 230, 230)
+        Note over CLI,KAnon: K-ANONYMITY PHASE
+        loop For k in [5, 10, 20]
+            CLI->>KAnon: Anonymize with k
+            KAnon->>KAnon: Mondrian partitioning
+            KAnon->>KAnon: Generalize QI values
+            KAnon-->>Output: Save anonymized data
+            
+            KAnon->>Eval: Train on anonymized
+            Eval->>Eval: Downstream ML
+            Eval-->>CLI: Utility metrics
+            
+            CLI->>Risk: Assess re-ID risk
+            Risk->>Risk: Calculate prosecutor risk
+            Risk-->>CLI: Risk: 1/k
+        end
+    end
+    
+    rect rgb(230, 230, 255)
+        Note over CLI,DP: DP-SGD PHASE
+        loop For ε in [1.9, 0.8, 0.5]
+            CLI->>DP: Train with DP-SGD
+            DP->>DP: Clip gradients
+            DP->>DP: Add Gaussian noise
+            DP->>DP: Privacy accounting
+            DP-->>Output: Save model
+            
+            DP->>Eval: Evaluate model
+            Eval-->>CLI: Acc: ~57%, ε achieved
+            
+            CLI->>Risk: MIA assessment
+            Risk-->>CLI: Attack advantage
+        end
+    end
+    
+    rect rgb(255, 230, 200)
+        Note over CLI,Hybrid: 🆕 HYBRID MECHANISM PHASE
+        loop For k,ε pairs
+            CLI->>Hybrid: Create hybrid orchestrator
+            Hybrid->>Hybrid: Stage 1: k-anonymity
+            Hybrid->>Hybrid: Stage 2: DP-SGD training
+            Hybrid->>Hybrid: Stage 3: Composed guarantee
+            Hybrid-->>Output: Save hybrid results
+            
+            Hybrid->>Eval: Evaluate utility
+            Eval-->>CLI: Metrics + composed guarantee
+            
+            CLI->>Risk: Assess composed risk
+            Risk-->>CLI: (k,ε,δ)-hybrid guarantee
+        end
+    end
+    
+    rect rgb(230, 255, 230)
+        Note over CLI,Decision: ANALYSIS PHASE
+        CLI->>Decision: Aggregate all results
+        Decision->>Decision: Privacy-utility analysis
+        Decision->>Decision: Generate recommendations
+        Decision-->>Output: Save reports & plots
+    end
+    
+    Output-->>User: ✅ Complete (outputs/run_*)
+```
+
+================================================================================
+13. FILE STRUCTURE TREE
+================================================================================
+
+```mermaid
+graph TD
+    Root[Project_main/] --> Data[data/]
+    Root --> Configs[configs/]
+    Root --> Src[src/]
+    Root --> Tests[tests/]
+    Root --> Notebooks[notebooks/]
+    Root --> Outputs[outputs/]
+    Root --> Files[Files]
+    
+    Data --> DataRaw[raw/]
+    Data --> DataProc[processed/]
+    Data --> DataAnon[anonymized/]
+    
+    DataRaw --> CSV1[diabetic_data.csv]
+    DataRaw --> CSV2[IDS_mapping.csv]
+    
+    Configs --> YAML[diabetes_schema.yaml]
+    
+    Src --> SrcData[data/]
+    Src --> SrcAnon[anonymize/]
+    Src --> SrcTrain[train/]
+    Src --> SrcEval[eval/]
+    Src --> SrcRisk[risk/]
+    Src --> SrcDecision[decision/]
+    Src --> RunExp[run_experiments.py]
+    
+    SrcData --> Loader[loader.py]
+    SrcAnon --> Mondrian[mondrian.py]
+    SrcAnon --> Generalizers[generalizers.py]
+    SrcTrain --> Baseline[baseline.py]
+    SrcTrain --> DPSGD[dp_sgd.py]
+    SrcTrain --> HybridFile[🆕 hybrid.py]
+    SrcEval --> Metrics[metrics.py]
+    SrcEval --> Downstream[downstream.py]
+    SrcRisk --> ReID[reidentification.py]
+    SrcRisk --> MIAFile[membership_inference.py]
+    SrcDecision --> Tradeoff[tradeoff_analyzer.py]
+    SrcDecision --> Recommender[recommender.py]
+    
+    Tests --> TestMondrian[test_mondrian.py]
+    
+    Notebooks --> Jupyter[exploratory_analysis.ipynb]
+    
+    Outputs --> Run1[run_20260121_230451/]
+    Outputs --> Run2[run_20260121_232741/]
+    
+    Run2 --> Baseline2[baseline/]
+    Run2 --> K5[kanon_k5/]
+    Run2 --> K10[kanon_k10/]
+    Run2 --> K20[kanon_k20/]
+    Run2 --> DPLow[dp_low_privacy/]
+    Run2 --> DPMod[dp_moderate_privacy/]
+    Run2 --> DPHigh[dp_high_privacy/]
+    Run2 --> Hybrid1[🆕 hybrid_k5_eps3/]
+    Run2 --> Hybrid2[🆕 hybrid_k10_eps3/]
+    Run2 --> Hybrid3[🆕 hybrid_k5_eps1/]
+    Run2 --> Hybrid4[🆕 hybrid_k20_eps5/]
+    Run2 --> Plots[plots/]
+    Run2 --> Results[experiment_results.csv]
+    Run2 --> Recommendations[decision_recommendations.txt]
+    
+    Files --> README[README.md]
+    Files --> Requirements[requirements.txt]
+    Files --> Setup[setup.py]
+    Files --> Git[.gitignore]
+    Files --> Doc[PROJECT_DOCUMENTATION.txt]
+    Files --> Future[FUTURE_SCOPE_AND_IMPROVEMENTS.txt]
+    Files --> Mermaid[SYSTEM_DESIGN_MERMAID.txt]
+    
+    style Root fill:#4CAF50,color:#fff
+    style Src fill:#2196F3,color:#fff
+    style Outputs fill:#FF9800,color:#fff
+    style Files fill:#9C27B0,color:#fff
+```
+
+================================================================================
+END OF MERMAID DIAGRAMS
+================================================================================
+
+USAGE INSTRUCTIONS:
+1. Copy any diagram section (between ```mermaid and ```)
+2. Paste into Mermaid Live Editor: https://mermaid.live/
+3. View, edit, and export as PNG/SVG
+4. Or paste directly into GitHub markdown files for auto-rendering
+
+For comprehensive system understanding, review diagrams in this order:
+1. High-Level System Architecture (overview)
+2. Detailed Data Flow Pipeline (end-to-end process)
+3. K-Anonymity Mondrian Algorithm Flow (privacy mechanism 1)
+4. 🆕 Hybrid Mechanism Flow (novel k-anonymity + DP-SGD composition)
+5. DP-SGD Training Algorithm Flow (privacy mechanism 2)
+6. Privacy Risk Assessment Flow (evaluation)
+7. Decision Framework (recommendations)
+8. Module Interaction Diagram (code structure)
+9. Data Schema & Flow
+10. Privacy-Utility Tradeoff Visualization
+11. Deployment Architecture (future)
+12. Experiment Execution Sequence (runtime behavior)
+13. File Structure Tree
+
+================================================================================

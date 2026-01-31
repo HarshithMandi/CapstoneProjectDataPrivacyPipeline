@@ -18,6 +18,7 @@ sys.path.append(str(Path(__file__).parent.parent))
 from src.data.loader import DataLoader
 from src.decision.tradeoff_analyzer import TradeoffAnalyzer
 from src.decision.recommender import PrivacyRecommender
+from src.train.hybrid import create_hybrid_mechanism  # NEW: Import hybrid mechanism
 
 logging.basicConfig(
     level=logging.INFO,
@@ -60,7 +61,7 @@ class ExperimentRunner:
         """Run complete experiment pipeline."""
         logger.info("\n" + "="*80)
         logger.info("UNIFIED PRIVACY BENCHMARKING FRAMEWORK")
-        logger.info("Addresses Gap 1: Systematic comparison of k-anonymity vs DP-SGD")
+        logger.info("Addresses Gap 1: Systematic comparison of k-anonymity vs DP-SGD vs HYBRID")
         logger.info("="*80)
         
         # Save config snapshot
@@ -73,6 +74,7 @@ class ExperimentRunner:
         self._run_baseline()
         self._run_kanonymity_experiments()
         self._run_dpsgd_experiments()
+        self._run_hybrid_experiments()  # NEW: Hybrid mechanism experiments
         
         # Aggregate results
         self._aggregate_results()
@@ -456,6 +458,94 @@ class ExperimentRunner:
             logger.info(f"  ✓ {dp_config['name']} complete")
         
         logger.info("\n✓ DP-SGD experiments complete\n")
+    
+    def _run_hybrid_experiments(self):
+        """Run Hybrid k-Anonymity + DP-SGD experiments."""
+        logger.info("\n" + "="*80)
+        logger.info("[4/4] RUNNING HYBRID MECHANISM EXPERIMENTS")
+        logger.info("Sequential composition: k-anonymity → DP-SGD")
+        logger.info("="*80)
+        
+        # Check if hybrid configs exist
+        if 'hybrid_configs' not in self.config['experiments']:
+            logger.warning("No hybrid configurations found in config. Skipping hybrid experiments.")
+            return
+        
+        hybrid_configs = self.config['experiments']['hybrid_configs']
+        
+        for i, hybrid_config in enumerate(hybrid_configs, 1):
+            k = hybrid_config['k_anonymity']
+            eps = hybrid_config['dp_epsilon']
+            
+            logger.info(f"\n[4.{i}] {hybrid_config['name']}")
+            logger.info(f"  {hybrid_config['description']}")
+            logger.info(f"  Stage 1: k-anonymity (k={k})")
+            logger.info(f"  Stage 2: DP-SGD (ε={eps})")
+            logger.info("-" * 40)
+            
+            output_dir = self.output_base / hybrid_config['name']
+            output_dir.mkdir(parents=True, exist_ok=True)
+            
+            try:
+                # Create hybrid mechanism
+                hybrid = create_hybrid_mechanism(
+                    k=k,
+                    epsilon=eps,
+                    config={
+                        'delta': self.config['privacy_assessment']['target_delta'],
+                        'quasi_identifiers': self.config['dataset']['quasi_identifiers'],
+                        'feature_columns': self.config['dataset']['feature_columns'],
+                        'max_grad_norm': hybrid_config['max_grad_norm'],
+                        'noise_multiplier': hybrid_config['noise_multiplier'],
+                        'batch_size': hybrid_config['batch_size'],
+                        'epochs': hybrid_config['epochs'],
+                        'learning_rate': hybrid_config['learning_rate']
+                    }
+                )
+                
+                # Execute hybrid mechanism
+                results = hybrid.execute(
+                    X_train=self.X_train,
+                    y_train=self.y_train,
+                    X_test=self.X_test,
+                    y_test=self.y_test
+                )
+                
+                # Save results
+                hybrid.save_results(str(output_dir))
+                
+                # Extract metrics for aggregation - use new structure
+                composed = results['stage_3_composed_guarantee']['composed_metrics']
+                utility = results['stage_4_utility_evaluation']
+                privacy_params = results['privacy_parameters']
+                
+                self.results.append({
+                    'method': 'Hybrid (k-anon + DP)',
+                    'privacy_param': f"k={k}, ε={privacy_params['achieved_epsilon']:.2f}",
+                    'k': k,
+                    'epsilon': privacy_params['achieved_epsilon'],
+                    'delta': privacy_params['delta'],
+                    'test_accuracy': utility['test_accuracy'],
+                    'test_auc': utility['test_auc'],
+                    'test_f1': utility['test_f1'],
+                    'composed_reid_risk': composed['composed_reidentification_risk'],
+                    'privacy_amplification': composed['privacy_amplification_factor'],
+                    'defense_layers': composed['defense_layers'],
+                    'n_test_samples': utility['test_samples']
+                })
+                
+                logger.info(f"  ✓ {hybrid_config['name']} complete")
+                logger.info(f"  Composed guarantee: {composed['combined_guarantee']}")
+                logger.info(f"  Test accuracy: {utility['test_accuracy']:.4f}")
+                logger.info(f"  Composed re-ID risk: {composed['composed_reidentification_risk']:.6f}")
+                
+            except Exception as e:
+                logger.error(f"Hybrid experiment failed for {hybrid_config['name']}: {e}")
+                import traceback
+                logger.error(traceback.format_exc())
+                continue
+        
+        logger.info("\n✓ Hybrid mechanism experiments complete\n")
     
     def _aggregate_results(self):
         """Aggregate all results into unified table."""

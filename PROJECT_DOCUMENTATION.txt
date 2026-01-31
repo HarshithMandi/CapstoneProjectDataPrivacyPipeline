@@ -1,0 +1,618 @@
+================================================================================
+PRIVACY-PRESERVING ANALYTICS FRAMEWORK - PROJECT DOCUMENTATION
+================================================================================
+Version: 1.0
+Last Updated: January 26, 2026
+Dataset: Diabetes 130-US Hospitals (1999-2008)
+
+================================================================================
+TABLE OF CONTENTS
+================================================================================
+1. Project Overview
+2. System Architecture & Workflow
+3. Implementation Details
+4. Experimental Results & Interpretation
+5. Theoretical Concepts & Formulas
+6. Privacy Mechanisms Explained
+7. Risk Assessment Methods
+8. Decision Framework
+
+================================================================================
+1. PROJECT OVERVIEW
+================================================================================
+
+PURPOSE:
+This framework provides a unified benchmarking system for comparing two major
+privacy-preserving techniques: k-anonymity and Differential Privacy (DP-SGD).
+It addresses critical gaps in privacy research by enabling systematic comparison
+across different privacy paradigms.
+
+KEY RESEARCH GAPS ADDRESSED:
+- Gap 1: Lack of unified comparison frameworks across privacy paradigms
+- Gap 2: Missing end-to-end reproducible system designs
+- Gap 3: Limited rigorous adversarial privacy risk assessment
+- Gap 4: Absence of actionable decision guidance for practitioners
+
+DATASET:
+- Name: Diabetes 130-US Hospitals (1999-2008)
+- Records: 101,766 patient encounters (99,493 after cleaning)
+- Features: 50 columns including demographics, diagnoses, medications
+- Target: Hospital readmission prediction (<30 days, >30 days, No readmission)
+- Quasi-identifiers: race, gender, age, admission_type_id, discharge_disposition_id
+
+================================================================================
+2. SYSTEM ARCHITECTURE & WORKFLOW
+================================================================================
+
+PIPELINE STAGES:
+
+Stage 1: DATA PREPARATION
+├── Load raw CSV data from data/raw/diabetic_data.csv
+├── Handle missing values (replace '?' with NaN)
+├── Drop direct identifiers (encounter_id, patient_nbr)
+├── Encode categorical variables using LabelEncoder
+├── Split into train/test sets (80/20 split, stratified)
+└── Save processed data to outputs/run_*/processed_data/
+
+Stage 2: BASELINE TRAINING (No Privacy)
+├── Train Logistic Regression model on clean data
+├── Evaluate performance metrics (accuracy, AUC, F1-score)
+├── Save baseline model and preprocessor
+└── Establish performance benchmark for comparison
+
+Stage 3: K-ANONYMITY EXPERIMENTS
+├── For each k value (k=5, 10, 20):
+│   ├── Apply Mondrian k-anonymity algorithm
+│   ├── Generalize quasi-identifiers to create equivalence classes
+│   ├── Save anonymized datasets
+│   ├── Train ML model on anonymized data
+│   ├── Evaluate downstream ML performance
+│   └── Assess re-identification risks
+└── Compare utility loss across different k values
+
+Stage 4: DIFFERENTIAL PRIVACY EXPERIMENTS
+├── For each privacy budget (ε=1.9, 0.8, 0.5):
+│   ├── Train neural network with DP-SGD
+│   ├── Add calibrated Gaussian noise to gradients
+│   ├── Clip gradients to bound sensitivity
+│   ├── Track privacy budget using privacy accountant
+│   └── Evaluate model performance
+└── Compare utility loss across different ε values
+
+Stage 5: AGGREGATION & ANALYSIS
+├── Collect all experimental results
+├── Generate privacy-utility tradeoff visualizations
+├── Identify Pareto-optimal configurations
+├── Create summary tables and comparison plots
+└── Generate recommendations for different scenarios
+
+Stage 6: DECISION SUPPORT
+├── Analyze requirements (privacy level, utility threshold, interpretability)
+├── Filter viable options based on constraints
+├── Rank mechanisms by suitability
+└── Provide justifications and risk profiles
+
+================================================================================
+3. IMPLEMENTATION DETAILS
+================================================================================
+
+KEY MODULES:
+
+1. DATA LOADER (src/data/loader.py)
+   - Handles CSV loading and preprocessing
+   - Manages missing value treatment
+   - Performs train/test splitting
+   - Encodes categorical variables
+   
+2. MONDRIAN K-ANONYMITY (src/anonymize/mondrian.py)
+   - Implements recursive partitioning algorithm
+   - Finds optimal split dimensions for quasi-identifiers
+   - Generalizes values within equivalence classes
+   - Computes information loss metrics
+
+3. DP-SGD TRAINER (src/train/dp_sgd.py)
+   - Implements differentially private neural network training
+   - Uses Opacus library for gradient perturbation
+   - Tracks privacy budget using RDP accountant
+   - Clips gradients and adds calibrated noise
+
+4. RISK ASSESSORS (src/risk/)
+   - Re-identification risk calculator for k-anonymity
+   - Membership inference attack simulator for DP models
+   - Computes prosecutor, journalist, and marketer risks
+
+5. DECISION FRAMEWORK (src/decision/)
+   - TradeoffAnalyzer: Generates visualization plots
+   - PrivacyRecommender: Provides mechanism selection guidance
+   - Considers multiple dimensions: privacy, utility, interpretability
+
+================================================================================
+4. EXPERIMENTAL RESULTS & INTERPRETATION
+================================================================================
+
+BASELINE PERFORMANCE (No Privacy):
+- Test Accuracy: 56.61%
+- AUC Score: 0.633
+- F1 Score: 0.492
+- Train/Test Split: 79,594 / 19,899 samples
+
+K-ANONYMITY RESULTS:
+
+Configuration: k=5
+├── Equivalence Classes: 481
+├── Average Class Size: 165.5 records
+├── Generalization Rate: 43.11%
+├── Test Accuracy: 53.60% (94.7% retention)
+├── AUC: 0.474
+├── Prosecutor Risk: 20% (1 in 5 chance of re-identification)
+└── Interpretation: Moderate privacy, significant utility loss
+
+Configuration: k=10
+├── Equivalence Classes: 396
+├── Average Class Size: 201.0 records
+├── Generalization Rate: 43.25%
+├── Test Accuracy: 53.60% (94.7% retention)
+├── AUC: 0.476
+├── Prosecutor Risk: 10% (1 in 10 chance)
+└── Interpretation: Stronger privacy, similar utility loss
+
+Configuration: k=20
+├── Equivalence Classes: 317
+├── Average Class Size: 251.1 records
+├── Generalization Rate: 43.58%
+├── Test Accuracy: 53.60% (94.7% retention)
+├── AUC: 0.478
+├── Prosecutor Risk: 5% (1 in 20 chance)
+└── Interpretation: Strong privacy, acceptable utility loss
+
+DIFFERENTIAL PRIVACY RESULTS:
+
+Configuration: ε=1.9 (Low Privacy, High Utility)
+├── Achieved Privacy: (ε=1.93, δ=1e-5)
+├── Test Accuracy: 57.02% (100.7% retention)
+├── AUC: 0.639
+├── Training Epochs: 15
+├── Noise Multiplier: 0.8
+└── Interpretation: Minimal utility loss, moderate privacy
+
+Configuration: ε=0.8 (Moderate Privacy)
+├── Achieved Privacy: (ε=0.84, δ=1e-5)
+├── Test Accuracy: 57.04% (100.8% retention)
+├── AUC: 0.637
+├── Training Epochs: 15
+├── Noise Multiplier: 1.2
+└── Interpretation: No utility loss, good privacy
+
+Configuration: ε=0.5 (High Privacy, Maximum Protection)
+├── Achieved Privacy: (ε=0.48, δ=1e-5)
+├── Test Accuracy: 56.83% (100.4% retention)
+├── AUC: 0.637
+├── Training Epochs: 15
+├── Noise Multiplier: 1.8
+└── Interpretation: Strong privacy guarantees, minimal utility loss
+
+KEY FINDINGS:
+
+1. DP-SGD Outperforms k-anonymity on Utility:
+   - DP-SGD maintains >100% baseline accuracy (slight improvement)
+   - k-anonymity experiences ~5% accuracy drop
+   - Reason: DP-SGD trains on original data; k-anonymity generalizes features
+
+2. Privacy-Utility Tradeoff:
+   - DP-SGD: Increasing noise (lower ε) → minimal utility loss
+   - k-anonymity: Increasing k → more generalization → utility loss
+
+3. Interpretability vs. Privacy:
+   - k-anonymity is more interpretable to non-technical stakeholders
+   - DP provides formal mathematical guarantees but harder to explain
+
+4. Use Case Recommendations:
+   - High Stakes/Regulatory: DP-SGD (ε=0.5) for formal guarantees
+   - Transparency Required: k-anonymity (k=20) for interpretability
+   - Maximum Utility: DP-SGD (ε=0.8) for best performance
+
+================================================================================
+5. THEORETICAL CONCEPTS & FORMULAS
+================================================================================
+
+5.1 K-ANONYMITY
+----------------
+
+DEFINITION:
+A dataset satisfies k-anonymity if every record is indistinguishable from at 
+least k-1 other records with respect to a set of quasi-identifiers (QI).
+
+MATHEMATICAL FORMULATION:
+Let D be a dataset with quasi-identifiers QI = {qi₁, qi₂, ..., qiₙ}
+D satisfies k-anonymity iff:
+    ∀ record r ∈ D, |{r' ∈ D : r'[QI] = r[QI]}| ≥ k
+
+where r[QI] represents the projection of record r onto the quasi-identifiers.
+
+EQUIVALENCE CLASS:
+EC(r) = {r' ∈ D : r'[QI] = r[QI]}
+An equivalence class is a set of records with identical QI values.
+
+GENERALIZATION PRINCIPLE:
+Replace specific values with more general values:
+- Numeric: [25, 30] instead of 27
+- Categorical: "Any" instead of specific value
+- Hierarchical: "Cardiovascular" instead of "Myocardial Infarction"
+
+INFORMATION LOSS METRIC:
+For numeric attribute a with range [min, max]:
+    IL(a) = (generalized_range) / (total_range)
+    
+Total Information Loss:
+    IL_total = Σ(weight_i × IL(attribute_i)) / n_attributes
+
+MONDRIAN ALGORITHM:
+1. Start with entire dataset as single partition
+2. For each partition:
+   a. Calculate normalized width for each QI dimension
+   b. Choose dimension with maximum width
+   c. Find median value in that dimension
+   d. Split partition into two sub-partitions
+   e. Recursively partition until all partitions have size ≥ k
+3. Generalize QI values within each final partition
+
+NORMALIZED WIDTH FORMULA:
+For attribute a in partition P:
+    NW(a, P) = (max(P[a]) - min(P[a])) / (max(D[a]) - min(D[a]))
+
+
+5.2 DIFFERENTIAL PRIVACY
+------------------------
+
+DEFINITION:
+A randomized algorithm M satisfies (ε, δ)-differential privacy if for all 
+neighboring datasets D and D' (differing in one record) and all outputs S:
+
+    P[M(D) ∈ S] ≤ exp(ε) × P[M(D') ∈ S] + δ
+
+where:
+- ε (epsilon): Privacy budget (smaller = stronger privacy)
+- δ (delta): Failure probability (typically ≤ 1/n²)
+
+PRIVACY BUDGET INTERPRETATION:
+- ε = 0: Perfect privacy (output independent of data)
+- ε < 1: Strong privacy protection
+- 1 ≤ ε < 3: Moderate privacy
+- ε ≥ 3: Weak privacy, high utility
+
+LAPLACE MECHANISM (for numeric queries):
+For function f with sensitivity Δf:
+    M(D) = f(D) + Lap(Δf/ε)
+
+where Lap(b) is Laplace noise with scale parameter b:
+    Lap(b) ~ exp(-|x|/b) / (2b)
+
+GAUSSIAN MECHANISM:
+For (ε, δ)-DP:
+    M(D) = f(D) + N(0, σ²)
+    
+where σ² = 2·Δf²·ln(1.25/δ) / ε²
+
+SENSITIVITY:
+Global Sensitivity of function f:
+    Δf = max_{D,D'} |f(D) - f(D')|
+
+where D and D' differ in one record.
+
+
+5.3 DIFFERENTIALLY PRIVATE SGD (DP-SGD)
+---------------------------------------
+
+ALGORITHM:
+For each training step t:
+1. Sample minibatch B of size L
+2. For each example i in B:
+   a. Compute per-example gradient: gᵢ = ∇θℓ(θ, xᵢ)
+   b. Clip gradient: ḡᵢ = gᵢ / max(1, ||gᵢ||₂/C)
+3. Add noise: g̃ = (1/L) Σḡᵢ + N(0, σ²C²I)
+4. Update parameters: θₜ₊₁ = θₜ - η·g̃
+
+where:
+- C: Clipping norm (sensitivity bound)
+- σ: Noise multiplier
+- η: Learning rate
+- L: Batch size
+
+GRADIENT CLIPPING FORMULA:
+    ḡ = g × min(1, C/||g||₂)
+
+This ensures each gradient has L2-norm ≤ C, bounding sensitivity.
+
+NOISE CALIBRATION:
+For target (ε, δ)-DP:
+    σ = C · √(2·ln(1.25/δ)) / ε
+
+PRIVACY ACCOUNTANT (RDP):
+Tracks cumulative privacy cost across training:
+- Uses Rényi Differential Privacy for tighter analysis
+- Converts to (ε, δ)-DP at the end
+- Accounts for composition across epochs
+
+RDP DEFINITION:
+Algorithm M satisfies (α, ε)-RDP if:
+    Dα(M(D) || M(D')) ≤ ε
+
+where Dα is Rényi divergence of order α.
+
+COMPOSITION THEOREM:
+Running k mechanisms with (εᵢ, δᵢ)-DP gives:
+    (Σεᵢ, Σδᵢ)-DP (basic composition)
+    
+Advanced composition (tighter):
+    (ε', kδ + δ')-DP where ε' = √(2k·ln(1/δ'))·ε + k·ε·(eᵉ-1)
+
+
+5.4 PRIVACY RISK METRICS
+------------------------
+
+RE-IDENTIFICATION RISKS (for k-anonymity):
+
+Prosecutor Risk (Record-Level):
+    P_prosecutor = 1/k
+    
+Interpretation: If attacker knows a record is in the dataset, probability 
+of correctly identifying it.
+
+Journalist Risk (Dataset-Level):
+    P_journalist = P(at least one record re-identified)
+    ≈ 1 - (1 - 1/k)ⁿ for n records
+    
+Marketer Risk (Expected):
+    E[re-identifications] = n/k
+
+MEMBERSHIP INFERENCE (for DP models):
+
+Attack Success Probability Bound:
+    P(correct guess) ≤ (1 + (eᵉ - 1)/(eᵉ + 1))/2
+    
+For small ε:
+    P(correct guess) ≈ 1/2 + ε/4
+
+Advantage over random guessing:
+    Adv = P(correct) - 1/2 ≤ (eᵉ - 1)/(eᵉ + 1)
+
+
+5.5 UTILITY METRICS
+-------------------
+
+ACCURACY:
+    Acc = (TP + TN) / (TP + TN + FP + FN)
+
+PRECISION:
+    Precision = TP / (TP + FP)
+
+RECALL:
+    Recall = TP / (TP + FN)
+
+F1-SCORE:
+    F1 = 2 × (Precision × Recall) / (Precision + Recall)
+
+AUC-ROC (Area Under ROC Curve):
+    AUC = ∫₀¹ TPR(FPR⁻¹(x)) dx
+
+UTILITY RETENTION:
+    Retention = (Private_Accuracy / Baseline_Accuracy) × 100%
+
+UTILITY LOSS:
+    Loss = Baseline_Accuracy - Private_Accuracy
+
+================================================================================
+6. PRIVACY MECHANISMS EXPLAINED
+================================================================================
+
+6.1 K-ANONYMITY PROTECTION
+
+HOW IT WORKS:
+1. Identifies quasi-identifiers (QI) that could be used for linking attacks
+2. Groups records into equivalence classes with identical QI values
+3. Ensures each group has at least k members
+4. Generalizes/suppresses QI values within each group
+
+EXAMPLE:
+Original data:
+    | Age | Gender | ZIP   | Disease      |
+    |-----|--------|-------|--------------|
+    | 25  | Male   | 10001 | Diabetes     |
+    | 27  | Male   | 10003 | Hypertension |
+    | 29  | Male   | 10002 | Diabetes     |
+
+After 3-anonymity:
+    | Age     | Gender | ZIP       | Disease      |
+    |---------|--------|-----------|--------------|
+    | [25-29] | Male   | [10001-*] | Diabetes     |
+    | [25-29] | Male   | [10001-*] | Hypertension |
+    | [25-29] | Male   | [10001-*] | Diabetes     |
+
+STRENGTHS:
++ Intuitive and easy to explain to stakeholders
++ Enables downstream analytics on anonymized data
++ No assumptions about attacker's computational power
++ Preserves data structure for flexible queries
+
+WEAKNESSES:
+- Vulnerable to background knowledge attacks
+- No protection against attribute disclosure
+- Homogeneity attack possible if sensitive values are similar
+- Information loss increases with k
+- Not compositional (multiple releases weaken protection)
+
+
+6.2 DIFFERENTIAL PRIVACY PROTECTION
+
+HOW IT WORKS:
+1. Adds carefully calibrated random noise to computation
+2. Noise magnitude depends on:
+   - Sensitivity: How much one record can change the output
+   - Privacy budget (ε): How much privacy is "spent"
+3. Provides plausible deniability for individuals
+4. Guarantees hold regardless of auxiliary information
+
+EXAMPLE (Laplace Mechanism):
+True count of diabetic patients: 5,432
+Sensitivity: 1 (one person can change count by ±1)
+Privacy budget: ε = 1.0
+
+Noisy count = 5,432 + Lap(1/1.0)
+            = 5,432 + (-17)  [random draw]
+            = 5,415
+
+EXAMPLE (DP-SGD for ML):
+1. Compute gradient for each training example
+2. Clip gradients to bound sensitivity:
+   - If ||gradient|| > C, scale to ||gradient|| = C
+3. Average clipped gradients
+4. Add Gaussian noise: N(0, σ²C²I)
+5. Use noisy gradient for parameter update
+
+STRENGTHS:
++ Formal mathematical guarantees
++ Robust against arbitrary auxiliary information
++ Compositional: Total privacy = sum of individual privacies
++ No need to identify quasi-identifiers
++ Minimal utility loss for large datasets
+
+WEAKNESSES:
+- Harder to explain to non-technical audiences
+- Requires careful budget management
+- Utility decreases with stronger privacy (lower ε)
+- Cannot release exact data (only noisy queries/models)
+- Complex to implement correctly
+
+================================================================================
+7. RISK ASSESSMENT METHODS
+================================================================================
+
+7.1 RE-IDENTIFICATION RISK (K-ANONYMITY)
+
+ASSESSMENT PROCESS:
+1. Count equivalence classes and their sizes
+2. Calculate prosecutor risk: 1/k
+3. Identify vulnerable classes (small sizes)
+4. Estimate journalist risk across dataset
+5. Compute expected re-identifications
+
+RISK LEVELS:
+- k=5:  Prosecutor risk = 20% (HIGH RISK)
+- k=10: Prosecutor risk = 10% (MODERATE RISK)
+- k=20: Prosecutor risk = 5%  (ACCEPTABLE RISK)
+
+ATTACK SCENARIOS:
+
+Prosecutor Attack:
+- Attacker knows victim is in dataset
+- Tries to identify specific record
+- Success rate: 1/k per record
+
+Journalist Attack:
+- Attacker doesn't know if victim is in dataset
+- Tries to find interesting records
+- Success: depends on dataset size and k
+
+Background Knowledge Attack:
+- Attacker has auxiliary information
+- Can narrow down equivalence classes
+- k-anonymity doesn't protect against this
+
+
+7.2 MEMBERSHIP INFERENCE (DIFFERENTIAL PRIVACY)
+
+ASSESSMENT PROCESS:
+1. Train shadow models on known data
+2. Learn patterns of member vs. non-member predictions
+3. Test attack on target model
+4. Measure attack accuracy vs. random guessing
+
+THEORETICAL BOUNDS:
+For (ε, δ)-DP:
+    Attack advantage ≤ (eᵉ - 1)/(eᵉ + 1)
+
+RISK LEVELS:
+- ε=0.5: Attack advantage ≤ 0.27 (STRONG PROTECTION)
+- ε=1.0: Attack advantage ≤ 0.46 (GOOD PROTECTION)
+- ε=2.0: Attack advantage ≤ 0.73 (MODERATE PROTECTION)
+
+PRACTICAL CONSIDERATIONS:
+- Overfitting increases vulnerability
+- Model complexity affects attack success
+- Training data size impacts risk
+- Multiple queries compound privacy loss
+
+================================================================================
+8. DECISION FRAMEWORK
+================================================================================
+
+SCENARIO 1: HIGH PRIVACY REQUIREMENTS (HIPAA/GDPR)
+---------------------------------------------------
+Requirements:
+- Strong formal guarantees
+- Regulatory compliance
+- Minimal acceptable utility: 80% of baseline
+
+Recommendation: DP-SGD with ε=0.5
+- Privacy: (0.48, 1e-5)-differential privacy
+- Accuracy: 56.83% (100.4% retention)
+- Justification: Formal guarantees for high-stakes scenarios
+
+Risk Profile:
+- Membership inference: Very Low (ε=0.48)
+- Adversarial advantage: <25%
+- Regulatory compliance: YES
+
+
+SCENARIO 2: MODERATE PRIVACY + INTERPRETABILITY
+-----------------------------------------------
+Requirements:
+- Stakeholder transparency
+- Explainable protection
+- Minimal acceptable utility: 90% of baseline
+
+Recommendation: k-anonymity with k=20
+- Privacy: k=20 anonymity
+- Accuracy: 53.60% (94.7% retention)
+- Justification: Intuitive protection easy to explain
+
+Risk Profile:
+- Re-identification risk: 5% per record
+- Prosecutor attack: Low
+- Background knowledge: Vulnerable
+- Regulatory compliance: Depends on context
+
+
+SCENARIO 3: MAXIMUM UTILITY
+---------------------------
+Requirements:
+- Highest possible accuracy
+- Privacy as secondary concern
+- Minimal acceptable utility: 95% of baseline
+
+Recommendation: DP-SGD with ε=0.8
+- Privacy: (0.84, 1e-5)-differential privacy
+- Accuracy: 57.04% (100.8% retention)
+- Justification: Best performance with formal guarantees
+
+Risk Profile:
+- Membership inference: Very Low (ε=0.84)
+- Adversarial advantage: <35%
+- Regulatory compliance: Depends on jurisdiction
+
+
+DECISION MATRIX:
+
+Factor                  | k-anonymity | DP-SGD
+------------------------|-------------|--------
+Formal guarantees       | No          | Yes
+Interpretability        | High        | Low
+Utility retention       | ~95%        | >100%
+Compositional           | No          | Yes
+Auxiliary info robust   | No          | Yes
+Data release            | Yes         | No
+Best for                | Transparency| Compliance
+
+================================================================================
+END OF DOCUMENTATION
+================================================================================

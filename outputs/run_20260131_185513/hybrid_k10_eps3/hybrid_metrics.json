@@ -1,0 +1,71 @@
+{
+  "mechanism": "hybrid_k_anonymity_dp_sgd",
+  "stage_1_anonymization": {
+    "stats": {
+      "k_guarantee": 10,
+      "num_equivalence_classes": 396,
+      "generalization_rate": 0.4325476794733271,
+      "information_loss": 0.0,
+      "prosecutor_risk": 0.1,
+      "records_anonymized": 79594
+    }
+  },
+  "stage_2_dp_training": {
+    "stats": {
+      "target_epsilon": 3.0,
+      "achieved_epsilon": 0.6092755388925153,
+      "delta": 1e-05,
+      "max_grad_norm": 1.0,
+      "noise_multiplier": 1.5,
+      "epochs": 15,
+      "batch_size": 256
+    }
+  },
+  "stage_3_composed_guarantee": {
+    "mechanism": "hybrid_k_anonymity_dp_sgd",
+    "syntactic_guarantee": {
+      "k_anonymity": 10,
+      "prosecutor_risk": 0.1,
+      "journalist_risk": 1.0,
+      "num_equivalence_classes": 396
+    },
+    "semantic_guarantee": {
+      "epsilon": 0.6092755388925153,
+      "delta": 1e-05,
+      "privacy_loss_bound": 0.6092755388925153,
+      "failure_probability": 1e-05
+    },
+    "composed_metrics": {
+      "combined_guarantee": "(10, 0.6093, 1.00e-05)-hybrid",
+      "composed_reidentification_risk": 0.029555105000250725,
+      "privacy_amplification_factor": 0.0543744648268495,
+      "defense_layers": 2,
+      "threat_models_covered": [
+        "re-identification",
+        "membership_inference",
+        "attribute_inference"
+      ]
+    },
+    "information_loss": 0.0,
+    "generalization_rate": 0.4325476794733271
+  },
+  "stage_4_utility_evaluation": {
+    "test_accuracy": 0.3518267249610533,
+    "test_auc": 0.3518267249610533,
+    "test_f1": 0.18313300382545236,
+    "test_samples": 19899
+  },
+  "privacy_parameters": {
+    "k": 10,
+    "target_epsilon": 3.0,
+    "achieved_epsilon": 0.6092755388925153,
+    "delta": 1e-05
+  },
+  "configuration": {
+    "max_grad_norm": 1.0,
+    "noise_multiplier": 1.5,
+    "batch_size": 256,
+    "epochs": 15,
+    "learning_rate": 0.01
+  }
+}

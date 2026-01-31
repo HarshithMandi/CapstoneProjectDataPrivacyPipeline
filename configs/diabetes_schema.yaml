@@ -89,6 +89,49 @@ experiments:
       target_epsilon: 3.0
       epochs: 15
       batch_size: 256
+  
+  # NEW: Hybrid k-Anonymity + DP-SGD configurations
+  # Sequential composition: anonymize THEN train DP model
+  hybrid_configs:
+    - name: "hybrid_k5_eps3"
+      description: "Balanced privacy-utility: k=5 anonymization + ε=3 DP training"
+      k_anonymity: 5
+      dp_epsilon: 3.0
+      noise_multiplier: 1.5
+      max_grad_norm: 1.0
+      epochs: 15
+      batch_size: 256
+      learning_rate: 0.01
+    
+    - name: "hybrid_k10_eps3"
+      description: "High syntactic privacy: k=10 anonymization + ε=3 DP training"
+      k_anonymity: 10
+      dp_epsilon: 3.0
+      noise_multiplier: 1.5
+      max_grad_norm: 1.0
+      epochs: 15
+      batch_size: 256
+      learning_rate: 0.01
+    
+    - name: "hybrid_k5_eps1"
+      description: "Maximum privacy: k=5 anonymization + ε=1 DP training"
+      k_anonymity: 5
+      dp_epsilon: 1.0
+      noise_multiplier: 2.0
+      max_grad_norm: 1.0
+      epochs: 15
+      batch_size: 256
+      learning_rate: 0.01
+    
+    - name: "hybrid_k20_eps5"
+      description: "Strict syntactic + moderate semantic: k=20 + ε=5"
+      k_anonymity: 20
+      dp_epsilon: 5.0
+      noise_multiplier: 1.2
+      max_grad_norm: 1.0
+      epochs: 15
+      batch_size: 256
+      learning_rate: 0.01
 
 # ===================================================================
 # Model Configuration

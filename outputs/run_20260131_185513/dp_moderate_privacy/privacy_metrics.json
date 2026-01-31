@@ -1,0 +1,18 @@
+{
+  "config_name": "dp_moderate_privacy",
+  "train_accuracy": 0.5753574390029399,
+  "test_accuracy": 0.5695763606211367,
+  "test_auc": 0.638242724082732,
+  "test_f1": 0.5108729646334884,
+  "epsilon": 0.8446237406763258,
+  "delta": 1e-05,
+  "noise_multiplier": 1.2,
+  "max_grad_norm": 1.0,
+  "privacy_mechanism": "DP-SGD",
+  "epochs": 15,
+  "batch_size": 256,
+  "n_train_samples": 79594,
+  "n_test_samples": 19899,
+  "overfitting_gap": 0.005781078381803195,
+  "timestamp": "2026-01-31T18:58:01.285082"
+}
