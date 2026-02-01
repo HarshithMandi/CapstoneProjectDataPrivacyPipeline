@@ -1,0 +1,41 @@
+{
+  "stage_1_partitioning": {
+    "k": 10,
+    "num_groups": 396,
+    "original_size": 79594,
+    "min_group_size": 10,
+    "max_group_size": 5562,
+    "mean_group_size": 200.9949494949495
+  },
+  "stage_2_subsampling": {
+    "subsample_size": 396,
+    "sampling_rate": 0.004975249390657587,
+    "expected_sampling_rate": 0.1,
+    "records_per_group": 1,
+    "data_reduction_pct": 99.50247506093423
+  },
+  "stage_3_dp_training": {
+    "epsilon": 7.558448153660627,
+    "delta": 1e-05,
+    "epochs": 20,
+    "final_loss": 0.9965100089708964,
+    "noise_multiplier": 1.1,
+    "max_grad_norm": 1.0
+  },
+  "stage_4_amplified_guarantee": {
+    "base_epsilon": 7.558448153660627,
+    "base_delta": 1e-05,
+    "amplified_epsilon": 0.037605164570817,
+    "amplified_delta": 4.975249390657588e-08,
+    "amplification_factor": 10.0,
+    "actual_sampling_rate": 0.004975249390657587,
+    "theoretical_basis": "Privacy Amplification by Subsampling (Balle et al., 2018)"
+  },
+  "stage_5_evaluation": {
+    "accuracy": 0.5606311874968591,
+    "precision": 0.5938971565676727,
+    "recall": 0.5606311874968591,
+    "f1_weighted": 0.5096514690765146,
+    "auc_roc": 0.613360513692966
+  }
+}

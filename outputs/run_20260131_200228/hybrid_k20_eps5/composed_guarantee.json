@@ -1,0 +1,28 @@
+{
+  "mechanism": "hybrid_k_anonymity_dp_sgd",
+  "syntactic_guarantee": {
+    "k_anonymity": 20,
+    "prosecutor_risk": 0.05,
+    "journalist_risk": 0.9999999132273468,
+    "num_equivalence_classes": 317
+  },
+  "semantic_guarantee": {
+    "epsilon": 0.8446237406763258,
+    "delta": 1e-05,
+    "privacy_loss_bound": 0.8446237406763258,
+    "failure_probability": 1e-05
+  },
+  "composed_metrics": {
+    "combined_guarantee": "(20, 0.8446, 1.00e-05)-hybrid",
+    "composed_reidentification_risk": 0.019943813469652003,
+    "privacy_amplification_factor": 0.0214859506791041,
+    "defense_layers": 2,
+    "threat_models_covered": [
+      "re-identification",
+      "membership_inference",
+      "attribute_inference"
+    ]
+  },
+  "information_loss": 0.0,
+  "generalization_rate": 0.4358117446038646
+}

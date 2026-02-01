@@ -1,0 +1,123 @@
+dataset:
+  data_path: data/raw/diabetic_data.csv
+  drop_columns:
+  - encounter_id
+  - patient_nbr
+  feature_columns:
+  - race
+  - gender
+  - age
+  - admission_type_id
+  - discharge_disposition_id
+  - time_in_hospital
+  - num_lab_procedures
+  - num_procedures
+  - num_medications
+  - number_diagnoses
+  - number_outpatient
+  - number_emergency
+  - number_inpatient
+  name: diabetes_readmission
+  quasi_identifiers:
+  - race
+  - gender
+  - age
+  - admission_type_id
+  - discharge_disposition_id
+  sensitive_attributes:
+  - diag_1
+  - diag_2
+  - diag_3
+  - A1Cresult
+  - diabetesMed
+  target_column: readmitted
+experiments:
+  dp_configs:
+  - batch_size: 256
+    epochs: 15
+    max_grad_norm: 1.0
+    name: dp_low_privacy
+    noise_multiplier: 0.8
+    target_epsilon: 8.0
+  - batch_size: 256
+    epochs: 15
+    max_grad_norm: 1.0
+    name: dp_moderate_privacy
+    noise_multiplier: 1.2
+    target_epsilon: 5.0
+  - batch_size: 256
+    epochs: 15
+    max_grad_norm: 1.0
+    name: dp_high_privacy
+    noise_multiplier: 1.8
+    target_epsilon: 3.0
+  hybrid_configs:
+  - batch_size: 256
+    description: "Balanced privacy-utility: k=5 anonymization + \xCE\xB5=3 DP training"
+    dp_epsilon: 3.0
+    epochs: 15
+    k_anonymity: 5
+    learning_rate: 0.01
+    max_grad_norm: 1.0
+    name: hybrid_k5_eps3
+    noise_multiplier: 1.5
+  - batch_size: 256
+    description: "High syntactic privacy: k=10 anonymization + \xCE\xB5=3 DP training"
+    dp_epsilon: 3.0
+    epochs: 15
+    k_anonymity: 10
+    learning_rate: 0.01
+    max_grad_norm: 1.0
+    name: hybrid_k10_eps3
+    noise_multiplier: 1.5
+  - batch_size: 256
+    description: "Maximum privacy: k=5 anonymization + \xCE\xB5=1 DP training"
+    dp_epsilon: 1.0
+    epochs: 15
+    k_anonymity: 5
+    learning_rate: 0.01
+    max_grad_norm: 1.0
+    name: hybrid_k5_eps1
+    noise_multiplier: 2.0
+  - batch_size: 256
+    description: "Strict syntactic + moderate semantic: k=20 + \xCE\xB5=5"
+    dp_epsilon: 5.0
+    epochs: 15
+    k_anonymity: 20
+    learning_rate: 0.01
+    max_grad_norm: 1.0
+    name: hybrid_k20_eps5
+    noise_multiplier: 1.2
+  k_values:
+  - 5
+  - 10
+  - 20
+model:
+  baseline:
+    max_iter: 1000
+    random_state: 42
+    type: logistic_regression
+  dp_model:
+    dropout: 0.3
+    hidden_dims:
+    - 128
+    - 64
+    learning_rate: 0.001
+output:
+  base_dir: outputs
+  save_anonymized_data: true
+  save_logs: true
+  save_models: true
+  save_plots: true
+preprocessing:
+  handle_missing: drop
+  random_state: 42
+  replace_values:
+    '?': null
+  stratify: true
+  test_size: 0.2
+privacy_assessment:
+  enable_membership_inference: true
+  enable_reidentification_risk: true
+  mia_sample_size: 1000
+  target_delta: 1.0e-05

@@ -1,0 +1,24 @@
+================================================================================
+PRIVACY MECHANISM RECOMMENDATION REPORT
+================================================================================
+
+
+SCENARIO: High Privacy (HIPAA/GDPR)
+--------------------------------------------------------------------------------
+Recommended: DP-SGD (ε=0.5)
+Accuracy: 0.5685 (Retention: 100.4%)
+Justification: DP-SGD with ε=0.48 provides formal differential privacy guarantees required for high-stakes scenarios and regulatory compliance. The trained model maintains 56.8% accuracy while ensuring provable protection against arbitrary inference attacks. Lower epsilon values indicate stronger privacy protection.
+
+
+SCENARIO: Moderate Privacy + Interpretability
+--------------------------------------------------------------------------------
+Recommended: k-anonymity (k=20)
+Accuracy: 0.5360 (Retention: 94.7%)
+Justification: k-anonymity with k=20 provides intuitive protection that stakeholders can easily understand: each individual's data is hidden among at least 19 others. This approach enables flexible downstream analytics on the anonymized dataset while maintaining 53.6% of baseline utility.
+
+
+SCENARIO: Maximum Utility
+--------------------------------------------------------------------------------
+Recommended: DP-SGD (ε=1.9)
+Accuracy: 0.5696 (Retention: 100.6%)
+Justification: DP-SGD with ε=1.93 provides formal differential privacy guarantees required for high-stakes scenarios and regulatory compliance. The trained model maintains 57.0% accuracy while ensuring provable protection against arbitrary inference attacks. Lower epsilon values indicate stronger privacy protection.

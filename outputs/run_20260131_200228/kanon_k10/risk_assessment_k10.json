@@ -1,0 +1,18 @@
+{
+  "k_guarantee": 10,
+  "num_equivalence_classes": 396,
+  "prosecutor_risk": 0.1,
+  "journalist_risk": 1.0,
+  "marketer_risk": 0.1,
+  "avg_class_size": 200.9949494949495,
+  "min_class_size": 10,
+  "max_class_size": 5562,
+  "median_class_size": 41.0,
+  "std_class_size": 455.1267278004344,
+  "class_size_distribution": {
+    "q25": 20.0,
+    "q50": 41.0,
+    "q75": 154.75
+  },
+  "interpretation": "With k=10, an adversary who knows a record is in the dataset has a 10.0% chance of correctly re-identifying it. Each record is indistinguishable from at least 9 others."
+}
